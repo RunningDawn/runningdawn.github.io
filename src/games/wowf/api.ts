@@ -358,7 +358,8 @@ export interface ApiAvailability { tz: string | null; default_hours: number[] | 
 export interface ApiHeatmap {
   start: string
   weeks: number
-  users: { user_id: string; username: string; nickname: string | null; role: string | null }[]
+  // Only members whose main is max level; `entered` = has saved a week or a default pattern.
+  users: { user_id: string; username: string; nickname: string | null; role: string | null; entered: boolean }[]
   slots: Record<string, string[]>
 }
 

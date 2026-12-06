@@ -61,16 +61,17 @@ function Viewer() {
   const evAt = (wd: number, h: number) => (showEvents ? eventsAt.get(slotKey(cellInstant(wall, wd, h, tz))) ?? [] : [])
   const who = (wd: number, h: number) => data?.slots[slotKey(cellInstant(wall, wd, h, tz))] ?? []
   const max = useMemo(() => Math.max(1, ...Object.values(data?.slots ?? {}).map(v => v.length)), [data])
+  const missing = useMemo(() => (data?.users ?? []).filter(u => !u.entered), [data])
   const quiet = useMemo(() => {
     const seen = new Set(Object.values(data?.slots ?? {}).flat())
-    return (data?.users ?? []).filter(u => !seen.has(u.user_id))
+    return (data?.users ?? []).filter(u => u.entered && !seen.has(u.user_id))
   }, [data])
 
   const cell = (wd: number, h: number) => {
     const ids = who(wd, h)
     const ev = evAt(wd, h)
     const extra = { title: ev.length ? ev.join(', ') : undefined, mark: ev.length > 0, glow: glow?.has(slotKey(cellInstant(wall, wd, h, tz))) }
-    if (picked.size === 0) return { on: ids.length > 0, bg: ids.length ? `rgba(196,175,100,${0.15 + 0.85 * ids.length / max})` : undefined, ...extra }
+    if (picked.size === 0) return { on: ids.length > 0, label: ids.length || undefined, bg: ids.length ? `rgba(196,175,100,${0.15 + 0.85 * ids.length / max})` : undefined, ...extra }
     const hits = [...picked].filter(id => ids.includes(id)).length
     return { on: hits > 0, bg: hits === picked.size ? '#22c55e' : hits > 0 ? '#d97706' : undefined, ...extra }
   }
@@ -93,7 +94,7 @@ function Viewer() {
           <input type="checkbox" checked={showEvents} onChange={e => setShowEvents(e.target.checked)} /> Show events
         </label>
       </div>
-      <p className="text-xs text-[#6b7280]">{weekLabel(wall)} to {weekLabel(wall + 6 * DAY)}, shown in {tz.replace(/_/g, ' ')}. Hover a cell for who is free and their mains' roles; pick people below to see when they overlap (green = everyone picked, amber = some).</p>
+      <p className="text-xs text-[#6b7280]">{weekLabel(wall)} to {weekLabel(wall + 6 * DAY)}, shown in {tz.replace(/_/g, ' ')}. Only members whose main is level 60 count. Hover a cell for who is free and their mains' roles; pick people below to see when they overlap (green = everyone picked, amber = some).</p>
 
       <div className="flex flex-wrap gap-1.5">
         {data.users.map(u => (
@@ -131,7 +132,13 @@ function Viewer() {
         </aside>
       </div>
 
-      {quiet.length > 0 && <p className="text-xs text-[#6b7280]">Nothing entered yet: {quiet.map(u => u.nickname ?? u.username).join(', ')}</p>}
+      {missing.length > 0 && (
+        <div className="forge-card text-sm">
+          <p className="text-amber-300">No availability yet ({missing.length})</p>
+          <p className="text-xs text-[#9ca3af] mt-1">Level 60 main, nothing saved: {missing.map(u => u.nickname ?? u.username).join(', ')}</p>
+        </div>
+      )}
+      {quiet.length > 0 && <p className="text-xs text-[#6b7280]">Entered, but free at no hour in these weeks: {quiet.map(u => u.nickname ?? u.username).join(', ')}</p>}
     </div>
   )
 }

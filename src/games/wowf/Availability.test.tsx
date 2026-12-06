@@ -39,9 +39,10 @@ function mine(url: string): ApiAvailability {
 const heat: ApiHeatmap = {
   start: '2026-11-02', weeks: 6,
   users: [
-    { user_id: 'u1', username: 'Jakob', nickname: 'Jak', role: 'Tank' },
-    { user_id: 'u2', username: 'Pat', nickname: null, role: 'Healer' },
-    { user_id: 'u3', username: 'Quiet', nickname: null, role: null },
+    { user_id: 'u1', username: 'Jakob', nickname: 'Jak', role: 'Tank', entered: true },
+    { user_id: 'u2', username: 'Pat', nickname: null, role: 'Healer', entered: true },
+    { user_id: 'u3', username: 'Quiet', nickname: null, role: null, entered: true },
+    { user_id: 'u4', username: 'Newbie', nickname: null, role: 'Melee DPS', entered: false },
   ],
   slots: { '2026-11-03T01:00:00Z': ['u1', 'u2'], '2026-11-04T02:00:00Z': ['u1'] },
 }
@@ -211,7 +212,11 @@ describe('Availability Viewer (leadership)', () => {
     const user = userEvent.setup()
     renderIn(<AvailabilityViewer />, true)
     await waitFor(() => expect(cell('Mon 20:00')).toHaveAttribute('aria-pressed', 'true'))
-    expect(screen.getByText(/Nothing entered yet: Quiet/)).toBeInTheDocument()
+    expect(screen.getByText(/free at no hour in these weeks: Quiet/)).toBeInTheDocument()
+    expect(screen.getByText('No availability yet (1)')).toBeInTheDocument()
+    expect(screen.getByText(/nothing saved: Newbie/)).toBeInTheDocument()
+    expect(cell('Mon 20:00')).toHaveTextContent('2')
+    expect(cell('Tue 21:00')).toHaveTextContent('1')
 
     await user.hover(cell('Mon 20:00'))
     const panel = screen.getByRole('complementary')
