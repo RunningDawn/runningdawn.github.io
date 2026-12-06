@@ -78,6 +78,7 @@ beforeEach(() => {
     calls.push({ method, url: u, body })
     if (path.endsWith('/events') && method === 'GET') return Promise.resolve(ok([raid, pvp]))
     if (path.endsWith('/events') && method === 'POST') return Promise.resolve(ok({ ...raid, id: 'e3', ...body }))
+    if (path.endsWith('/availability/summary')) return Promise.resolve(ok({ slots: {}, best: [{ start: '2099-11-07T20:00:00Z', hours: 2, total: 4, tank: 1, healer: 1, dps: 2, none: 0 }] }))
     if (path.endsWith('/availability/window')) return Promise.resolve(ok({ users: [{ user_id: 'u1', username: 'Jakob', nickname: null, role: 'Tank' }], hours: [{ at: '2099-11-07T20:00:00Z', user_ids: ['u1'] }], free_all: ['u1'] }))
     if (path.endsWith('/events/e1/adjustments') && method === 'POST') {
       const r = detail.reserves.find(x => x.character.id === body.character_id && x.item.id === body.item_id)!
@@ -275,6 +276,19 @@ describe('Events (leadership)', () => {
       kind: 'raid', name: 'MC clear', raid_id: 'r1', reserve_limit: 2, duration_minutes: 210, cancelled: false,
       data: { style: 'relaxed', composition: { tank: 2, healer: 5, dps: 0 } },
     })
+  })
+
+  it('fills start and duration from a best time in the modal', async () => {
+    const user = userEvent.setup()
+    renderAt('/wow-forever/events', true)
+    await user.click(await screen.findByRole('button', { name: '+ New event' }))
+    const slot = await screen.findByRole('listitem', { name: /Best time/ })
+    expect(slot).toHaveTextContent('4 free')
+    await user.click(slot)
+    await user.type(screen.getByLabelText('Event name'), 'Picked')
+    await user.click(screen.getByRole('button', { name: 'Create' }))
+    await waitFor(() => expect(calls.some(c => c.method === 'POST')).toBe(true))
+    expect(calls.find(c => c.method === 'POST')!.body).toMatchObject({ name: 'Picked', starts_at: '2099-11-07T20:00:00.000Z', duration_minutes: 120 })
   })
 
   it('adds people, saves attendance, locks reserves', async () => {

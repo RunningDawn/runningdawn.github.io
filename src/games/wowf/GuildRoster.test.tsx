@@ -37,6 +37,7 @@ const calls: { method: string; url: string; body?: Record<string, unknown> }[] =
 const ok = (p: unknown) => new Response(JSON.stringify({ status: 'ok', message: '', payload: p }), { status: 200 })
 
 beforeEach(() => {
+  localStorage.clear()
   calls.length = 0
   entries = [
     entry({ user_id: 'u1', username: 'Jakob', discord_username: 'jakob', nickname: 'Jak', characters: [
@@ -152,6 +153,19 @@ describe('GuildRoster', () => {
     await user.type(screen.getByLabelText('Search'), 'jak')
     expect(screen.getByText('Thrall Hellscream')).toBeInTheDocument()
     expect(screen.queryByText('Jaina Proudmoore')).not.toBeInTheDocument()
+  })
+
+  it('remembers the Mains only and 60s Only checkboxes across visits', async () => {
+    const user = userEvent.setup()
+    const first = renderPage(true)
+    await user.click(await screen.findByLabelText('60s Only'))
+    expect(screen.getByLabelText('Mains only')).not.toBeChecked()
+    first.unmount()
+
+    renderPage(true)
+    expect(await screen.findByLabelText('60s Only')).toBeChecked()
+    expect(screen.getByLabelText('Mains only')).not.toBeChecked()
+    expect(screen.queryByText('Vol Jin')).not.toBeInTheDocument()
   })
 
   it("edits another member's character only after confirmation", async () => {

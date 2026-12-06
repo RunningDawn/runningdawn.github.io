@@ -87,6 +87,7 @@ beforeEach(() => {
     if (path.endsWith('/availability/me/settings')) return Promise.resolve(ok({ tz: body.tz, default_hours: body.default_hours }))
     if (path.endsWith('/availability')) return Promise.resolve(ok(heat))
     if (path.endsWith('/availability/summary')) return Promise.resolve(ok(summary))
+    if (path.endsWith('/raids')) return Promise.resolve(ok([]))
     if (path.endsWith('/characters')) return Promise.resolve(ok([thrall]))
     if (path.endsWith('/events')) return Promise.resolve(ok([raid, pvp, old]))
     if (path.endsWith('/signup')) {
@@ -245,6 +246,18 @@ describe('Availability Viewer (leadership)', () => {
     expect(cell('Tue 21:00')).toHaveAttribute('aria-pressed', 'false')
     await user.click(screen.getByRole('button', { name: 'Jak' }))
     expect(cell('Tue 21:00')).toHaveStyle({ background: '#d97706' })
+  })
+
+  it('creates an event from a best time', async () => {
+    const user = userEvent.setup()
+    renderIn(<AvailabilityViewer />, true)
+    await user.click(await screen.findByRole('listitem', { name: /Best time Mon/ }))
+    expect(await screen.findByText('New event')).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Event name'), 'MC clear')
+    await user.click(screen.getByRole('button', { name: 'Create' }))
+    await waitFor(() => expect(calls.some(c => c.method === 'POST')).toBe(true))
+    expect(calls.find(c => c.method === 'POST')!.body).toMatchObject({ name: 'MC clear', starts_at: '2026-11-03T01:00:00.000Z', duration_minutes: 120 })
+    await waitFor(() => expect(screen.queryByText('New event')).not.toBeInTheDocument())
   })
 })
 

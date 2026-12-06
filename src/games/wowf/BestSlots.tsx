@@ -10,9 +10,11 @@ const when = (iso: string, tz: string, opts: Intl.DateTimeFormatOptions) =>
 
 // The guild's best windows this week (most people free for the whole stretch).
 // Hovering or focusing one hands its hour keys up so the grid can highlight them.
-export function BestSlots({ best, tz, length, onLength, onHover }: {
+// With `onPick` the rows are clickable (Enter works too) and hand the window up.
+export function BestSlots({ best, tz, length, onLength, onHover, onPick }: {
   best: ApiBestSlot[] | null; tz: string; length: number
-  onLength: (hours: number) => void; onHover: (keys: Set<string> | null) => void
+  onLength: (hours: number) => void; onHover?: (keys: Set<string> | null) => void
+  onPick?: (slot: ApiBestSlot) => void
 }) {
   return (
     <div className="space-y-2">
@@ -22,11 +24,12 @@ export function BestSlots({ best, tz, length, onLength, onHover }: {
       </div>
       {best === null && <p className="text-xs text-[#6b7280]">Loading…</p>}
       {best?.length === 0 && <p className="text-xs text-[#6b7280]">Nobody is free for {length}h straight this week yet.</p>}
-      <ul className="space-y-1" onMouseLeave={() => onHover(null)}>
+      <ul className="space-y-1" onMouseLeave={() => onHover?.(null)}>
         {best?.map(b => (
           <li key={b.start} tabIndex={0} aria-label={`Best time ${when(b.start, tz, { weekday: 'short' })}`}
-            onMouseEnter={() => onHover(windowKeys(b.start, b.hours))} onFocus={() => onHover(windowKeys(b.start, b.hours))} onBlur={() => onHover(null)}
-            className="rounded px-2 py-1.5 bg-[#0f1117] hover:bg-[#2a2d3a] focus:bg-[#2a2d3a] outline-none cursor-default">
+            onMouseEnter={() => onHover?.(windowKeys(b.start, b.hours))} onFocus={() => onHover?.(windowKeys(b.start, b.hours))} onBlur={() => onHover?.(null)}
+            onClick={onPick && (() => onPick(b))} onKeyDown={onPick && (e => { if (e.key === 'Enter') onPick(b) })}
+            className={`rounded px-2 py-1.5 bg-[#0f1117] hover:bg-[#2a2d3a] focus:bg-[#2a2d3a] outline-none ${onPick ? 'cursor-pointer' : 'cursor-default'}`}>
             <div className="flex items-baseline justify-between gap-2">
               <span className="text-xs text-[#e2e4ed]">{when(b.start, tz, { weekday: 'short' })} to {when(new Date(Date.parse(b.start) + b.hours * HOUR).toISOString(), tz, {})}</span>
               <span className="text-xs text-[#c4af64] shrink-0">{b.total} free</span>

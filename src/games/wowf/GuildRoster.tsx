@@ -3,6 +3,7 @@ import { ConfirmDialogButton } from '../../components/ConfirmDialog'
 import { DataTable, type Column } from '../../components/DataTable'
 import { Modal } from '../../components/Modal'
 import { Select, type SelectOption } from '../../components/Select'
+import { STORAGE_KEYS } from '../../config/storageKeys'
 import {
   assignCharacter, createPickup, getGuildRoster, guildCreateCharacter, guildDeleteCharacter, guildRestorePickup,
   guildUpdateCharacter, type GuildRosterEntry,
@@ -61,6 +62,13 @@ function flatten(entries: GuildRosterEntry[]): Row[] {
 
 const dim = <span className="text-[#3a3d4a]">-</span>
 
+// A checkbox filter remembered in this browser.
+function useStoredFlag(key: string) {
+  const [on, setOn] = useState(() => localStorage.getItem(key) === '1')
+  const set = (v: boolean) => { localStorage.setItem(key, v ? '1' : '0'); setOn(v) }
+  return [on, set] as const
+}
+
 function Table() {
   const [entries, setEntries] = useState<GuildRosterEntry[]>([])
   const [loading, setLoading] = useState(true)
@@ -71,8 +79,8 @@ function Table() {
   const [cls, setCls] = useState(ALL)
   const [ruleset, setRuleset] = useState(ALL)
   const [role, setRole] = useState(ALL)
-  const [mainsOnly, setMainsOnly] = useState(false)
-  const [maxOnly, setMaxOnly] = useState(false)
+  const [mainsOnly, setMainsOnly] = useStoredFlag(STORAGE_KEYS.wowfGuildMainsOnly)
+  const [maxOnly, setMaxOnly] = useStoredFlag(STORAGE_KEYS.wowfGuildMaxOnly)
   const [showArchived, setShowArchived] = useState(false)
   const [professions, setProfessions] = useState<string[]>([])
   // Editing an existing row, or adding a new character for `addFor`.

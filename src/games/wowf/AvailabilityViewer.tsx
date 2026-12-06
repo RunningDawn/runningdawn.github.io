@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { getAvailabilitySummary, getHeatmap, getMyAvailability, listEvents, type ApiBestSlot, type ApiEvent, type ApiHeatmap } from './api'
+import { createEvent, getAvailabilitySummary, getHeatmap, getMyAvailability, listEvents, type ApiBestSlot, type ApiEvent, type ApiHeatmap, type EventBody } from './api'
+import { EventForm } from './EventForm'
 import { useWowfAccess } from './access'
 import { HourGrid } from './HourGrid'
 import { Spinner } from './eventUi'
@@ -23,6 +24,7 @@ function Viewer() {
   const [length, setLength] = useState(3)
   const [best, setBest] = useState<ApiBestSlot[] | null>(null)
   const [glow, setGlow] = useState<Set<string> | null>(null)
+  const [creating, setCreating] = useState<ApiBestSlot | null>(null)
 
   const firstWall = useMemo(() => localMonday(new Date(), tz), [tz])
   const rangeStart = useMemo(() => utcMonday(cellInstant(firstWall, 0, 0, tz)), [firstWall, tz])
@@ -33,9 +35,15 @@ function Viewer() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   useEffect(() => onTzChange(setTz), [])
-  useEffect(() => {
-    listEvents().then(res => { if (res.status === 'ok') setEvents(res.payload.filter(e => !e.cancelled)) })
-  }, [])
+  const loadEvents = () => listEvents().then(res => { if (res.status === 'ok') setEvents(res.payload.filter(e => !e.cancelled)) })
+  useEffect(() => { loadEvents() }, [])
+  async function create(body: EventBody) {
+    const res = await createEvent(body)
+    if (res.status !== 'ok') return res.message
+    setCreating(null)
+    await loadEvents()
+    return null
+  }
   useEffect(() => {
     let live = true
     getHeatmap(isoDate(rangeStart), 6).then(res => {
@@ -127,11 +135,13 @@ function Viewer() {
             )
             : <p className="text-[#6b7280]">Hover a cell.</p>}
           <div className="mt-4 pt-3 border-t border-[#2a2d3a]">
-            <BestSlots best={best} tz={tz} length={length} onLength={setLength} onHover={setGlow} />
+            <BestSlots best={best} tz={tz} length={length} onLength={setLength} onHover={setGlow} onPick={setCreating} />
+            <p className="text-[10px] text-[#6b7280] mt-1">Click a best time to create an event there.</p>
           </div>
         </aside>
       </div>
 
+      {creating && <EventForm initial={null} preset={{ starts_at: creating.start, hours: creating.hours }} onSave={create} onClose={() => setCreating(null)} />}
       {missing.length > 0 && (
         <div className="forge-card text-sm">
           <p className="text-amber-300">No availability yet ({missing.length})</p>

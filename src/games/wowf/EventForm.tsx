@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Modal } from '../../components/Modal'
 import { Select, type SelectOption } from '../../components/Select'
-import { getAvailabilityWindow, listRaids, type EventBody } from './api'
+import { getAvailabilitySummary, getAvailabilityWindow, listRaids, type ApiBestSlot, type EventBody } from './api'
+import { BestSlots } from './BestSlots'
+import { browserTz } from './weekTime'
 import { BUCKETS, BUCKET_LABELS, EVENT_KINDS, EVENT_STYLES, MAX_RESERVE_LIMIT, RULESETS, eventComposition, eventStyle, roleCounts, roleSummary, type Composition } from './roster'
 
 const opts = (list: readonly string[]): SelectOption[] => list.map(v => ({ value: v, label: v }))
@@ -31,24 +33,30 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 interface Props {
   initial: EventBody | null
+  // New event opened from a best-time window: prefilled start and whole-hour duration.
+  preset?: { starts_at: string; hours: number }
   onSave: (body: EventBody) => Promise<string | null>
   onClose: () => void
 }
 
-export function EventForm({ initial, onSave, onClose }: Props) {
+export function EventForm({ initial, preset, onSave, onClose }: Props) {
   const [kind, setKind] = useState(initial?.kind ?? 'raid')
   const [realm, setRealm] = useState(initial?.ruleset ?? 'PvP')
   const [name, setName] = useState(initial?.name ?? '')
   const [raidId, setRaidId] = useState<string | null>(initial?.raid_id ?? null)
   const [raidOpts, setRaidOpts] = useState<SelectOption[]>([])
-  const [when, setWhen] = useState(toLocalInput(initial?.starts_at ?? null))
+  const [when, setWhen] = useState(toLocalInput(initial?.starts_at ?? preset?.starts_at ?? null))
   const [limit, setLimit] = useState(initial?.reserve_limit ?? 2)
   const [notes, setNotes] = useState(initial?.notes ?? '')
   const [style, setStyle] = useState(eventStyle(initial?.data ?? {}))
   const [comp, setComp] = useState(eventComposition(initial?.data ?? {}) ?? NONE)
   // No default duration: leadership has to choose one.
-  const [hours, setHours] = useState<number | null>(initial ? Math.floor(initial.duration_minutes / 60) : null)
-  const [mins, setMins] = useState<number | null>(initial ? initial.duration_minutes % 60 : null)
+  const [hours, setHours] = useState<number | null>(initial ? Math.floor(initial.duration_minutes / 60) : preset?.hours ?? null)
+  const [mins, setMins] = useState<number | null>(initial ? initial.duration_minutes % 60 : preset ? 0 : null)
+  // Best windows over the 7 days from `from` (the Starts day as typed; picking a window keeps the list).
+  const [from, setFrom] = useState(when.slice(0, 10))
+  const [bestLen, setBestLen] = useState(Math.min(6, Math.max(1, hours ?? 3)))
+  const [best, setBest] = useState<ApiBestSlot[] | null>(null)
   const [cancelled, setCancelled] = useState(initial?.cancelled ?? false)
   const [free, setFree] = useState<string | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -70,6 +78,17 @@ export function EventForm({ initial, onSave, onClose }: Props) {
     })
     return () => { live = false }
   }, [when, duration, durationOk, realm])
+
+  useEffect(() => {
+    const t = Date.parse(`${from}T00:00`)
+    if (Number.isNaN(t)) return
+    let live = true
+    setBest(null)
+    getAvailabilitySummary(new Date(t).toISOString(), 168, bestLen).then(res => {
+      if (live) setBest(res.status === 'ok' && res.payload?.best ? res.payload.best : [])
+    })
+    return () => { live = false }
+  }, [from, bestLen])
 
   useEffect(() => {
     listRaids(true).then(res => {
@@ -109,7 +128,7 @@ export function EventForm({ initial, onSave, onClose }: Props) {
             <Select aria-label="Kind" options={KIND_OPTS} value={KIND_OPTS.find(o => o.value === kind) ?? null} onChange={o => o && setKind(o.value)} />
           </Field>
           <Field label="Starts">
-            <input type="datetime-local" aria-label="Starts" value={when} onChange={e => setWhen(e.target.value)} className="forge-input" />
+            <input type="datetime-local" aria-label="Starts" value={when} onChange={e => { setWhen(e.target.value); setFrom(e.target.value.slice(0, 10)) }} className="forge-input" />
           </Field>
         </div>
         <div className="grid grid-cols-2 gap-3">
@@ -121,6 +140,11 @@ export function EventForm({ initial, onSave, onClose }: Props) {
             <Select aria-label="Duration minutes" options={MIN_OPTS} placeholder="Minutes" value={MIN_OPTS.find(o => o.value === String(mins)) ?? null}
               isOptionDisabled={o => hours === 12 && o.value !== '0'} onChange={o => o && setMins(Number(o.value))} />
           </Field>
+        </div>
+        <div>
+          <BestSlots best={best} tz={browserTz()} length={bestLen} onLength={setBestLen}
+            onPick={b => { setWhen(toLocalInput(b.start)); setHours(b.hours); setMins(0) }} />
+          <p className="text-[10px] text-[#6b7280] mt-1">Level 60 mains on any realm, over the 7 days from the Starts day. Click one to use its start and length.</p>
         </div>
         <div className="grid grid-cols-[1fr_auto] gap-3">
           <Field label="Name">
