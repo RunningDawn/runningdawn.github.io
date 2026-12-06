@@ -128,6 +128,12 @@ describe('GuildRoster', () => {
     expect(screen.queryByText('Thrall Hellscream')).not.toBeInTheDocument()
     expect(screen.getByText(/2 of 5 characters/)).toBeInTheDocument()
 
+    await user.click(screen.getByLabelText('60s Only'))
+    expect(screen.queryByText('Vol Jin')).not.toBeInTheDocument()
+    expect(screen.getByText('Jaina Proudmoore')).toBeInTheDocument()
+    await user.click(screen.getByLabelText('60s Only'))
+    expect(screen.getByText('Vol Jin')).toBeInTheDocument()
+
     await user.click(screen.getByLabelText('Mains only'))
     expect(screen.queryByText('Vol Jin')).not.toBeInTheDocument()
     expect(screen.getByText('Jaina Proudmoore')).toBeInTheDocument()

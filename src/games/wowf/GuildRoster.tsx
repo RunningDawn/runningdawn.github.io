@@ -12,7 +12,7 @@ import { CharacterForm } from './CharacterForm'
 import { ProfessionSelect } from './ProfessionSelect'
 import { RoleBadge, SpecIcon } from './eventUi'
 import {
-  CLASSES, CLASS_COLORS, FACTIONS, ROLES, RULESETS, fromApi, newCharacter, timeAgo, toApi,
+  CLASSES, CLASS_COLORS, FACTIONS, MAX_LEVEL, ROLES, RULESETS, fromApi, newCharacter, timeAgo, toApi,
   type WowfCharacter,
 } from './roster'
 
@@ -72,6 +72,7 @@ function Table() {
   const [ruleset, setRuleset] = useState(ALL)
   const [role, setRole] = useState(ALL)
   const [mainsOnly, setMainsOnly] = useState(false)
+  const [maxOnly, setMaxOnly] = useState(false)
   const [showArchived, setShowArchived] = useState(false)
   const [professions, setProfessions] = useState<string[]>([])
   // Editing an existing row, or adding a new character for `addFor`.
@@ -113,9 +114,10 @@ function Table() {
       && (!ruleset || r.ruleset === ruleset)
       && (!role || r.role === role)
       && (!mainsOnly || r.main)
+      && (!maxOnly || r.level === MAX_LEVEL)
       && (showArchived || !r.archived)
       && (professions.length === 0 || professions.some(p => r.professions.includes(p))))
-  }, [rows, search, faction, cls, ruleset, role, mainsOnly, showArchived, professions])
+  }, [rows, search, faction, cls, ruleset, role, mainsOnly, maxOnly, showArchived, professions])
 
   const members = entries.filter(e => e.user_id !== null)
   const activeChars = (e: GuildRosterEntry) => e.characters.filter(c => !c.archived)
@@ -271,6 +273,10 @@ function Table() {
         <label className="flex items-center gap-1.5 text-xs text-[#9ca3af] cursor-pointer">
           <input type="checkbox" checked={mainsOnly} onChange={e => setMainsOnly(e.target.checked)} />
           Mains only
+        </label>
+        <label className="flex items-center gap-1.5 text-xs text-[#9ca3af] cursor-pointer">
+          <input type="checkbox" checked={maxOnly} onChange={e => setMaxOnly(e.target.checked)} />
+          {MAX_LEVEL}s Only
         </label>
         <label className="flex items-center gap-1.5 text-xs text-[#9ca3af] cursor-pointer">
           <input type="checkbox" checked={showArchived} onChange={e => setShowArchived(e.target.checked)} />
