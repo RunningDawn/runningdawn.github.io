@@ -228,7 +228,8 @@ export function setReserveOutcome(id: string, outcome: string) {
   return forgeFetch<ApiReserve>(`${BASE}/reserves/${id}`, { method: 'PUT', body: JSON.stringify({ outcome }) })
 }
 
-export function putAttendance(eventId: string, entries: { character_id: string; status: string }[]) {
+// `note` is only changed when sent (null or '' clears it).
+export function putAttendance(eventId: string, entries: { character_id: string; status: string; note?: string | null }[]) {
   return forgeFetch<{ applied: number; attendance: ApiAttendance[] }>(`${BASE}/events/${eventId}/attendance`, {
     method: 'PUT', body: JSON.stringify({ entries }),
   })

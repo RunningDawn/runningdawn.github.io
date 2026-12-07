@@ -291,6 +291,35 @@ describe('Events (leadership)', () => {
     expect(calls.find(c => c.method === 'POST')!.body).toMatchObject({ name: 'Picked', starts_at: '2099-11-07T20:00:00.000Z', duration_minutes: 120 })
   })
 
+  it('groups people by role with spec, owner and reserve counts', async () => {
+    const sign = (id: string, name: string, cls: string, user_id: string, role: string | null, status = 'signed') =>
+      ({ character: { id, name, class: cls, user_id, role }, status, note: null })
+    detail.attendance = [
+      sign('c1', 'Thrall', 'Shaman', 'u1', 'Healer'), sign('c2', 'Jaina', 'Mage', 'u2', null),
+      sign('c9', 'Gone', 'Rogue', 'u9', 'Melee DPS', 'withdrawn'),
+    ]
+    detail.reserves = [{ id: 'r1', event_id: 'e1', character: detail.attendance[0].character, item, plus: 0, outcome: 'reserved', created_by: null, created_at: null }]
+    guild[0].characters[0].main_spec = 'Restoration'
+    renderAt('/wow-forever/events/e1', true)
+    const healers = await screen.findByRole('group', { name: 'Healer' })
+    expect(healers).toHaveTextContent('Healer (1)')
+    await waitFor(() => expect(healers).toHaveTextContent('Restoration Shaman'))
+    expect(healers).toHaveTextContent('Jak')
+    expect(healers).toHaveTextContent('1/2 SR')
+    expect(screen.getByRole('group', { name: 'No role' })).toHaveTextContent('0/2 SR')
+    expect(screen.getByRole('group', { name: 'Not coming' })).toHaveTextContent('Gone')
+    expect(screen.queryByRole('group', { name: 'Tank' })).not.toBeInTheDocument()
+    expect(screen.getByText('People (2 coming)')).toBeInTheDocument()
+
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Edit note for Thrall' }))
+    await user.type(screen.getByLabelText('Note for Thrall'), 'Bring FR gear')
+    await user.click(screen.getByRole('button', { name: 'Save note' }))
+    await waitFor(() => expect(calls.find(c => c.url.endsWith('/attendance') && c.method === 'PUT')?.body)
+      .toEqual({ entries: [{ character_id: 'c1', status: 'signed', note: 'Bring FR gear' }] }))
+    guild[0].characters[0].main_spec = null
+  })
+
   it('adds people, saves attendance, locks reserves', async () => {
     const user = userEvent.setup()
     renderAt('/wow-forever/events/e1', true)

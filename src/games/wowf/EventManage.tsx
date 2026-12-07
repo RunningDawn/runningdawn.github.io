@@ -11,8 +11,8 @@ import {
 import { useWowfAccess } from './access'
 import { EventForm } from './EventForm'
 import { formatWhen } from './eventTime'
-import { CancelledBadge, CompositionLine, DropRow, ItemOptionLabel, KindBadge, OutcomeTag, ReserveGroups, Spinner, StyleBadge } from './eventUi'
-import { ATTENDANCE_STATUSES, CLASS_COLORS, RESERVE_OUTCOMES, eventComposition, eventStyle } from './roster'
+import { CancelledBadge, CompositionLine, DropRow, ItemOptionLabel, KindBadge, OutcomeTag, ReserveGroups, SpecIcon, Spinner, StyleBadge } from './eventUi'
+import { ATTENDANCE_STATUSES, CLASS_COLORS, RESERVE_OUTCOMES, ROLES, eventComposition, eventStyle } from './roster'
 
 const opt = (v: string): SelectOption => ({ value: v, label: v })
 const fmtDuration = (m: number) => `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`
@@ -92,12 +92,14 @@ function Manage({ eventId }: { eventId: string }) {
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
-  const [guild, setGuild] = useState<(ReserveCharacter & { ruleset: string })[]>([])
+  const [guild, setGuild] = useState<(ReserveCharacter & { ruleset: string; spec: string | null; owner: string | null })[]>([])
   const [marks, setMarks] = useState<Record<string, string>>({})
   const [raid, setRaid] = useState<ApiRaid | null>(null)
   const [bossId, setBossId] = useState<string | null>(null)
   const [itemId, setItemId] = useState<string | null>(null)
   const [winnerId, setWinnerId] = useState<string | null>(null)
+  // The one note being edited: character id + draft text.
+  const [noting, setNoting] = useState<{ id: string; text: string } | null>(null)
 
   const reload = useCallback(async () => {
     const res = await getEvent(eventId)
@@ -121,6 +123,7 @@ function Manage({ eventId }: { eventId: string }) {
       if (res.status !== 'ok') return
       setGuild(res.payload.flatMap(m => m.characters.filter(c => !c.archived).map(c => ({
         id: c.id, name: `${c.name} (${m.nickname ?? m.username})`, class: c.class, user_id: c.user_id, ruleset: c.ruleset,
+        spec: c.main_spec, owner: c.user_id ? m.nickname ?? m.username : 'Pickup',
       }))))
     })
   }, [])
@@ -149,6 +152,16 @@ function Manage({ eventId }: { eventId: string }) {
   if (!event) return <Spinner />
 
   const dirty = event.attendance.some(a => (marks[a.character.id] ?? a.status) !== a.status)
+  // People by role; withdrawn and denied sit apart so the role counts match who is coming.
+  const out = (status: string) => status === 'withdrawn' || status === 'denied'
+  const coming = event.attendance.filter(a => !out(a.status))
+  const groups = [
+    ...ROLES.map(r => ({ label: r, people: coming.filter(a => a.character.role === r) })),
+    { label: 'No role', people: coming.filter(a => !ROLES.includes(a.character.role ?? '')) },
+    { label: 'Not coming', people: event.attendance.filter(a => out(a.status)) },
+  ].filter(g => g.people.length > 0)
+  const info = new Map(guild.map(c => [c.id, c]))
+  const srCount = (id: string) => event.reserves.filter(r => r.character.id === id).length
 
   function addPerson(characterId: string) {
     run(() => putAttendance(event!.id, [{ character_id: characterId, status: 'signed' }]), 'Adding the person')
@@ -158,6 +171,13 @@ function Manage({ eventId }: { eventId: string }) {
     run(() => recordDrop(event!.id, itemId!, characterId, bossId ?? undefined), 'Recording the drop')
     setItemId(null)
     setWinnerId(null)
+  }
+
+  // Sends the saved status back unchanged, so unsaved attendance marks stay unsaved.
+  function saveNote(characterId: string, status: string) {
+    const note = noting!.text.trim() || null
+    setNoting(null)
+    run(() => putAttendance(event!.id, [{ character_id: characterId, status, note }]), 'Saving the note')
   }
 
   function saveAttendance() {
@@ -216,23 +236,54 @@ function Manage({ eventId }: { eventId: string }) {
 
       <section className="space-y-3">
         <div className="flex items-center gap-3 flex-wrap">
-          <h3 className="forge-label">People</h3>
+          <h3 className="forge-label">People{event.attendance.length > 0 && ` (${coming.length} coming)`}</h3>
           <div className="w-64 ml-auto">
             <Select aria-label="Add person" placeholder="Add person…" options={addOpts} value={null} isSearchable onChange={o => { if (o) addPerson(o.value) }} />
           </div>
         </div>
         <div className="forge-card space-y-2">
           {event.attendance.length === 0 && <p className="text-sm text-[#6b7280]">Nobody added yet. Add people, then mark attendance after the event.</p>}
-          {event.attendance.map(a => (
-            <div key={a.character.id} className={`flex items-center gap-3 text-sm ${a.status === 'withdrawn' ? 'opacity-60' : ''}`}>
-              <span className="flex-1 truncate" style={{ color: CLASS_COLORS[a.character.class] ?? '#e2e4ed' }}>
-                {a.character.name}
-                {a.note && <span className="ml-2 text-xs text-[#6b7280]" title={a.note}>{a.note}</span>}
-              </span>
-              <div className="w-32">
-                <Select aria-label={`Attendance ${a.character.name}`} options={STATUS_OPTS} value={opt(marks[a.character.id] ?? a.status)} onChange={o => o && setMarks(m => ({ ...m, [a.character.id]: o.value }))} />
-              </div>
-              <ConfirmButton label="Remove" ariaLabel={`Remove ${a.character.name} from event`} confirmPrompt="Remove?" onConfirm={() => run(() => removeAttendance(event.id, a.character.id), 'Removing the person')} className="text-xs text-[#4b5563] hover:text-red-400" />
+          {groups.map(g => (
+            <div key={g.label} role="group" aria-label={g.label} className="space-y-2">
+              <p className="forge-label border-b border-[#2a2d3a] pb-1">{g.label} ({g.people.length})</p>
+              {g.people.map(a => {
+                const c = info.get(a.character.id)
+                const sr = srCount(a.character.id)
+                return (
+                  <div key={a.character.id} className={out(a.status) ? 'opacity-60' : ''}>
+                  <div className="flex items-center gap-3 text-sm">
+                    <span className="w-5 shrink-0">{c?.spec && <SpecIcon cls={a.character.class} spec={c.spec} />}</span>
+                    <span className="flex-1 min-w-0 truncate">
+                      <span style={{ color: CLASS_COLORS[a.character.class] ?? '#e2e4ed' }}>{a.character.name}</span>
+                      <span className="ml-2 text-xs text-[#9ca3af]">{c?.spec ? `${c.spec} ` : ''}{a.character.class}</span>
+                      {c?.owner && <span className="ml-2 text-xs text-[#6b7280]">{c.owner}</span>}
+                    </span>
+                    {event.kind === 'raid' && (
+                      <span className={`text-xs shrink-0 ${sr === 0 ? 'text-amber-400' : 'text-[#c4af64]'}`} title="Soft reserves made / allowed">{sr}/{event.reserve_limit} SR</span>
+                    )}
+                    <div className="w-32">
+                      <Select aria-label={`Attendance ${a.character.name}`} options={STATUS_OPTS} value={opt(marks[a.character.id] ?? a.status)} onChange={o => o && setMarks(m => ({ ...m, [a.character.id]: o.value }))} />
+                    </div>
+                    <ConfirmButton label="Remove" ariaLabel={`Remove ${a.character.name} from event`} confirmPrompt="Remove?" onConfirm={() => run(() => removeAttendance(event.id, a.character.id), 'Removing the person')} className="text-xs text-[#4b5563] hover:text-red-400" />
+                  </div>
+                  {noting?.id === a.character.id
+                    ? (
+                      <form className="flex items-center gap-2 pl-8 mt-1" onSubmit={e => { e.preventDefault(); saveNote(a.character.id, a.status) }}>
+                        <input type="text" aria-label={`Note for ${a.character.name}`} maxLength={500} autoFocus value={noting.text}
+                          onChange={e => setNoting({ id: a.character.id, text: e.target.value })} onKeyDown={e => { if (e.key === 'Escape') setNoting(null) }} className="forge-input flex-1 text-xs" />
+                        <button type="submit" className="forge-btn-active cursor-pointer text-xs">Save note</button>
+                        <button type="button" onClick={() => setNoting(null)} className="text-xs text-[#6b7280] hover:text-[#e2e4ed] cursor-pointer">Cancel</button>
+                      </form>
+                    )
+                    : (
+                      <button type="button" aria-label={`Edit note for ${a.character.name}`} onClick={() => setNoting({ id: a.character.id, text: a.note ?? '' })}
+                        className="block text-left pl-8 text-xs cursor-pointer whitespace-pre-wrap break-words text-[#9ca3af] hover:text-[#c4af64]">
+                        {a.note ? <span className="italic">{a.note}</span> : <span className="text-[#4b5563]">+ note</span>}
+                      </button>
+                    )}
+                  </div>
+                )
+              })}
             </div>
           ))}
           {event.attendance.length > 0 && (
