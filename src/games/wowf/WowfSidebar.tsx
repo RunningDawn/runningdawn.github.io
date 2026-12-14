@@ -47,6 +47,10 @@ export function WowfSidebar({ isOpen, onClose, onOpenSettings, onOpenLogin }: Wo
             {tool.label}
           </NavLink>
         ))}
+        {/* Raid Guides: hidden until the design is settled.
+        <SidebarDivider />
+        <NavLink to="/wow-forever/guides" onClick={onClose} className={navLinkClass}>Raid Guides</NavLink>
+        */}
         {admin.length > 0 && <SidebarDivider />}
         {admin.map(tool => (
           <NavLink key={tool.path} to={tool.path} onClick={onClose} className={navLinkClass}>

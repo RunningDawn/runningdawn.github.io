@@ -12,6 +12,7 @@ import { Events } from './Events'
 import { EventManage } from './EventManage'
 import { SrAdmin } from './SrAdmin'
 import { Raids } from './Raids'
+// import { RaidGuides } from './RaidGuides'
 import { GuildRoster } from './GuildRoster'
 import { Availability } from './Availability'
 import { AvailabilityViewer } from './AvailabilityViewer'
@@ -48,6 +49,7 @@ export default function WowfLayout() {
           <Route path="loot" element={<Loot />} />
           <Route path="loot/:eventId" element={<LootEvent />} />
           <Route path="loot-history" element={<LootHistory />} />
+          {/* <Route path="guides" element={<RaidGuides />} /> */}
           <Route path="events" element={<Events />} />
           <Route path="events/:eventId" element={<EventManage />} />
           <Route path="availability-viewer" element={<AvailabilityViewer />} />
