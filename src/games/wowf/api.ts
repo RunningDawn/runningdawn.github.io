@@ -132,6 +132,8 @@ export interface ApiItem {
   notes: string | null
   hard_reserved: boolean
   hard_reserve_note?: string | null
+  // Stat lines from the loot import (plain text, one per line).
+  tooltip?: string | null
   bosses: ApiItemBoss[]
   updated_at: string | null
 }
@@ -432,6 +434,11 @@ export interface ItemBody {
 
 export function listRaids(activeOnly = false) {
   return forgeFetch<ApiRaid[]>(`${BASE}/raids${activeOnly ? '?active=true' : ''}`)
+}
+
+// Leadership: load the bundled raid loot (bosses, drops, icons). Adds what is missing; returns counts.
+export function importLoot() {
+  return forgeFetch<{ raids: number; bosses: number; items: number; drops: number }>(`${BASE}/raids/import-loot`, { method: 'POST' })
 }
 
 export function createRaid(body: RaidBody) {

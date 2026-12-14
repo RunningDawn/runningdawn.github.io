@@ -44,11 +44,13 @@ export function Select<IsMulti extends boolean = false>({ classNames, ...props }
       unstyled
       isSearchable={!TOUCH}
       maxMenuHeight={480}
+      menuPlacement="auto"
       menuPortalTarget={typeof document === 'undefined' ? undefined : document.body}
       styles={{
         menuPortal: base => ({ ...base, zIndex: 9999 }),
         menu: base => ({ ...base, zIndex: 9999 }),
-        menuList: () => ({ maxHeight: 480, overflowY: 'auto' }),
+        // Keep react-select's computed height so the menu fits the space left on screen.
+        menuList: base => ({ maxHeight: base.maxHeight, overflowY: 'auto' }),
       }}
       classNames={{ ...sharedClassNames, ...classNames } as Props<SelectOption, IsMulti>['classNames']}
       {...props}

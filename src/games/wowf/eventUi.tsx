@@ -89,10 +89,10 @@ export function CharacterOptionLabel({ c }: { c: ApiCharacter }) {
   )
 }
 
-export function ItemThumb({ item }: { item: Pick<ApiItem, 'image_url' | 'name'> }) {
+export function ItemThumb({ item }: { item: Pick<ApiItem, 'image_url' | 'name' | 'tooltip'> }) {
   const src = imageSrc(item as ApiItem)
   return src
-    ? <img src={src} alt="" className="w-8 h-8 rounded object-cover border border-[#2a2d3a] shrink-0" />
+    ? <img src={src} alt="" title={item.tooltip ?? undefined} className="w-8 h-8 rounded object-cover border border-[#2a2d3a] shrink-0" />
     : <span className="w-8 h-8 rounded bg-[#1a1d27] border border-[#2a2d3a] shrink-0" />
 }
 
@@ -121,7 +121,7 @@ export function LootTable({ bosses, reserves, renderActions }: {
               <div key={i.id} className="flex items-start gap-2">
                 <ItemThumb item={i} />
                 <div className="flex-1 min-w-0 space-y-0.5">
-                  <p className="flex items-center gap-2 text-sm text-[#e2e4ed]">{i.name}<ClassBadges classes={i.recommended_classes} />{i.hard_reserved && <HardReserveBadge note={i.hard_reserve_note} />}</p>
+                  <p className="flex items-center gap-2 text-sm text-[#e2e4ed]"><span title={i.tooltip ?? undefined}>{i.name}</span><ClassBadges classes={i.recommended_classes} />{i.hard_reserved && <HardReserveBadge note={i.hard_reserve_note} />}</p>
                   {i.hard_reserved
                     ? null
                     : rs.length === 0

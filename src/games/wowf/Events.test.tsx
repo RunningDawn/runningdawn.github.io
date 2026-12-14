@@ -109,6 +109,7 @@ beforeEach(() => {
       all.push({ ...r, event: { id: 'e1', name: 'MC night', kind: 'raid', starts_at: raid.starts_at, locked: false } })
       return Promise.resolve(ok(r))
     }
+    if (path.endsWith('/raids/import-loot')) return Promise.resolve(ok({ raids: 2, bosses: 18, items: 290, drops: 290 }))
     if (path.endsWith('/events/e1/attendance') && method === 'PUT') {
       for (const e of body.entries) {
         const c = guild.flatMap(g => g.characters).find(c => c.id === e.character_id)!
@@ -536,6 +537,15 @@ describe('SR+ Admin and Raids (leadership)', () => {
     await user.click(screen.getByRole('option', { name: 'won' }))
     await waitFor(() => expect(calls.some(c => c.method === 'PUT' && c.url.endsWith('/reserves/r1'))).toBe(true))
     expect(calls.find(c => c.method === 'PUT')!.body).toEqual({ outcome: 'won' })
+  })
+
+  it('imports the bundled raid loot after a confirm', async () => {
+    const user = userEvent.setup()
+    renderAt('/wow-forever/raids', true)
+    await user.click(await screen.findByRole('button', { name: 'Import raid loot' }))
+    await user.click(screen.getByRole('button', { name: 'Yes' }))
+    expect(await screen.findByText('Imported 2 raids, 18 bosses, 290 items and 290 drops.')).toBeInTheDocument()
+    expect(calls.some(c => c.method === 'POST' && c.url.endsWith('/raids/import-loot'))).toBe(true)
   })
 
   it('manages bosses and items under a raid', async () => {

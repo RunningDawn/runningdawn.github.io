@@ -5,7 +5,7 @@ import { Modal } from '../../components/Modal'
 import { Select, type SelectOption } from '../../components/Select'
 import {
   attachItem, bossNames, bossOrder, createBoss, createItem, createRaid, deleteBoss, deleteItem, deleteItemImage, deleteRaid, detachItem,
-  imageSrc, listItems, listRaids, putBossOrder, putRaidOrder, updateBoss, updateItem, updateRaid,
+  imageSrc, importLoot, listItems, listRaids, putBossOrder, putRaidOrder, updateBoss, updateItem, updateRaid,
   uploadItemImage, type ApiBoss, type ApiItem, type ApiRaid, type ItemBody, type RaidBody,
 } from './api'
 import { useWowfAccess } from './access'
@@ -231,8 +231,8 @@ function BossBlock({ boss, run, onEditItem, onAddItem, onAttachItem, dragProps, 
         <div className="divide-y divide-[#1e2130]">
           {boss.items.map(item => (
             <div key={item.id} className="flex items-center gap-3 px-4 py-2 text-sm">
-              {imageSrc(item) ? <img src={imageSrc(item)!} alt="" className="w-8 h-8 rounded object-cover border border-[#2a2d3a]" /> : <span className="w-8 h-8 rounded bg-[#1a1d27] border border-[#2a2d3a]" />}
-              <span className="text-[#e2e4ed]">{item.name}</span>
+              {imageSrc(item) ? <img src={imageSrc(item)!} alt="" title={item.tooltip ?? undefined} className="w-8 h-8 rounded object-cover border border-[#2a2d3a]" /> : <span className="w-8 h-8 rounded bg-[#1a1d27] border border-[#2a2d3a]" />}
+              <span className="text-[#e2e4ed]" title={item.tooltip ?? undefined}>{item.name}</span>
               {item.hard_reserved && <HardReserveBadge note={item.hard_reserve_note} />}
               {item.bosses.length > 1 && <span className="text-xs text-[#6b7280]" title="Drops from">also: {bossNames({ bosses: item.bosses.filter(b => b.id !== boss.id) })}</span>}
               {item.slot && <span className="text-xs text-[#6b7280]">{item.slot}</span>}
@@ -258,6 +258,7 @@ function Manager() {
   const [itemForm, setItemForm] = useState<{ raid: ApiRaid; bossId: string; item: ApiItem | null } | null>(null)
   const [attachTo, setAttachTo] = useState<ApiBoss | null>(null)
   const [newBoss, setNewBoss] = useState('')
+  const [imported, setImported] = useState<string | null>(null)
 
   const reload = useCallback(async () => {
     const res = await listRaids()
@@ -302,6 +303,16 @@ function Manager() {
     return null
   }
 
+  async function doImport() {
+    setError(null)
+    setImported(null)
+    const res = await importLoot()
+    if (res.status !== 'ok') { setError(`Importing failed: ${res.message}`); return }
+    const n = res.payload
+    setImported(n.raids + n.bosses + n.items + n.drops === 0 ? 'Nothing new to import.' : `Imported ${n.raids} raids, ${n.bosses} bosses, ${n.items} items and ${n.drops} drops.`)
+    await reload()
+  }
+
   async function addBoss() {
     if (!current || !newBoss.trim()) return
     if (await run(() => createBoss(current.id, { name: newBoss.trim(), position: bosses.length }), 'Adding the boss')) setNewBoss('')
@@ -320,7 +331,10 @@ function Manager() {
           </span>
         ))}
         <button type="button" onClick={() => setRaidForm({ raid: null })} className="forge-btn text-sm cursor-pointer">+ Raid</button>
+        <ConfirmDialogButton label="Import raid loot" title="Import raid loot" className="forge-btn text-sm cursor-pointer ml-auto" onConfirm={doImport}
+          message={<>Add the bosses, drops, icons and tooltips for Onyxia's Lair, Barrow Deeps and Hyjal Summit? Raids, bosses and items are matched by name. Nothing is removed, and a slot, class list or image you set by hand is kept.</>} />
       </div>
+      {imported && <p className="text-sm text-[#c4af64]">{imported}</p>}
       <p className="text-[10px] text-[#4b5563]">Drag raids to set the order they show in.</p>
 
       {!current && <p className="text-sm text-[#6b7280]">Pick a raid to manage its bosses and loot.</p>}
