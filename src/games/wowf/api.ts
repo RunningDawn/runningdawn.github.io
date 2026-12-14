@@ -148,6 +148,8 @@ export interface ReserveCharacter {
   role?: string | null
   // Main spec; attendance rows only.
   spec?: string | null
+  // Attendance rows only: the character's main and off spec; `spec` above is the one they come as.
+  specs?: string[]
   // Drop winners only: someone outside the roster.
   pug?: boolean
 }
@@ -258,9 +260,9 @@ export function putPresets(characterId: string, itemIds: string[]) {
   return forgeFetch<ApiItem[]>(`${BASE}/characters/${characterId}/reserves`, { method: 'PUT', body: JSON.stringify({ item_ids: itemIds }) })
 }
 
-export function signUp(eventId: string, characterId: string, note: string | null) {
+export function signUp(eventId: string, characterId: string, note: string | null, spec?: string) {
   return forgeFetch<ApiEventDetail & { added: number; left_out?: string[] }>(`${BASE}/events/${eventId}/signup`, {
-    method: 'POST', body: JSON.stringify({ character_id: characterId, note }),
+    method: 'POST', body: JSON.stringify({ character_id: characterId, note, ...(spec ? { spec } : {}) }),
   })
 }
 

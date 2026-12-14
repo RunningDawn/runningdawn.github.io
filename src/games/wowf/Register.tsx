@@ -65,7 +65,7 @@ function Upcoming() {
           {e.notes && <p className="text-sm text-[#6b7280] whitespace-pre-wrap">{e.notes}</p>}
           {chosen && chosen.ruleset !== e.ruleset && !e.attendance.some(a => a.character.id === charId)
             ? <p className="text-sm text-[#6b7280]">{chosen.name} is on {chosen.ruleset}; this event is on {e.ruleset}.</p>
-            : <SignupCard key={charId ?? ''} event={e} charId={charId} level={chosen?.level} onChanged={() => refresh(e.id)} />}
+            : <SignupCard key={charId ?? ''} event={e} charId={charId} level={chosen?.level} cls={chosen?.class} specs={[chosen?.main_spec, chosen?.off_spec].filter((s): s is string => !!s)} onChanged={() => refresh(e.id)} />}
           <div className="flex items-center gap-3 flex-wrap text-xs text-[#6b7280]">
             <span>{e.attendance.filter(a => ['signed', 'accepted', 'present', 'late'].includes(a.status)).length} signed up{e.attendance.some(a => a.status === 'waitlist') && `, ${e.attendance.filter(a => a.status === 'waitlist').length} on the waitlist`}.</span>
             <CompositionLine data={e.data} attendance={e.attendance} />

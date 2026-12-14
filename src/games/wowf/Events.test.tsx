@@ -122,7 +122,8 @@ beforeEach(() => {
       return Promise.resolve(ok({ applied: body.entries.length, attendance: detail.attendance }))
     }
     if (path.endsWith('/events/e1/signup')) {
-      detail.attendance.push({ character: { id: 'c1', name: 'Thrall', class: 'Shaman', user_id: 'u1' }, status: 'signed', note: body.note })
+      detail.attendance = detail.attendance.filter(a => a.character.id !== 'c1')
+      detail.attendance.push({ character: { id: 'c1', name: 'Thrall', class: 'Shaman', user_id: 'u1', spec: body.spec ?? mine.main_spec, specs: [mine.main_spec, mine.off_spec].filter((x): x is string => !!x) }, status: 'signed', note: body.note })
       return Promise.resolve(ok({ ...detail, added: presets.length, left_out: leftOut }))
     }
     if (path.endsWith('/events/e1/withdraw')) {
@@ -230,6 +231,23 @@ describe('Loot (members)', () => {
     renderAt('/wow-forever/loot/e1', false)
     await user.click(await screen.findByRole('button', { name: 'Sign up' }))
     expect(await screen.findByText(`Signed up. 1 preset reserve copied in. This raid allows ${raid.reserve_limit} per character, so these were left out: Sulfuras.`)).toBeInTheDocument()
+  })
+
+  it('signs up as the off spec and can switch back', async () => {
+    const user = userEvent.setup()
+    mine.main_spec = 'Restoration'
+    mine.off_spec = 'Elemental'
+    try {
+      renderAt('/wow-forever/loot/e1', false)
+      await user.click(await screen.findByRole('radio', { name: 'Elemental (Ranged DPS)' }))
+      await user.click(screen.getByRole('button', { name: 'Sign up' }))
+      await waitFor(() => expect(calls.find(c => c.url.endsWith('/events/e1/signup'))?.body).toEqual({ character_id: 'c1', note: null, spec: 'Elemental' }))
+      expect(await screen.findByText('Elemental (Ranged DPS)')).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Switch to Restoration (Healer)' }))
+      expect(await screen.findByText('Switched to Restoration (Healer). Leadership will accept you again.')).toBeInTheDocument()
+      const posts = calls.filter(c => c.url.endsWith('/events/e1/signup'))
+      expect(posts[posts.length - 1].body).toEqual({ character_id: 'c1', note: null, spec: 'Restoration' })
+    } finally { mine.main_spec = null; mine.off_spec = null }
   })
 
   it('blocks raid sign-up below max level', async () => {

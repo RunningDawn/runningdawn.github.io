@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { signUp, withdraw, type ApiEventDetail } from './api'
-import { MAX_LEVEL, capFull, eventCaps } from './roster'
+import { MAX_LEVEL, capFull, eventCaps, roleFor } from './roster'
 
 const AREA = 'bg-[#1a1d27] border border-[#2a2d3a] text-[#e2e4ed] rounded px-3 py-1.5 text-sm w-full focus:outline-none focus:border-[#c4af64] placeholder-[#6b7280]'
 
@@ -9,13 +9,17 @@ interface Props {
   charId: string | null
   // The chosen character's level; raids need max level to sign up.
   level?: number
+  // Its class and its specs (main first); with two, they pick which one they come as.
+  cls?: string
+  specs?: string[]
   onChanged: () => void | Promise<void>
 }
 
 // Sign-up status and actions for one character on one event. Mount with key={charId} so drafts reset.
-export function SignupCard({ event, charId, level, onChanged }: Props) {
+export function SignupCard({ event, charId, level, cls = '', specs = [], onChanged }: Props) {
   const [note, setNote] = useState('')
   const [reason, setReason] = useState('')
+  const [spec, setSpec] = useState(specs[0] ?? '')
   const [leaving, setLeaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -31,9 +35,23 @@ export function SignupCard({ event, charId, level, onChanged }: Props) {
   const full = eventCaps(event.data, event.attendance).filter(capFull)
   const closed = event.locked || started || recorded
 
+  const withRole = (s: string) => (roleFor(cls, s) ? `${s} (${roleFor(cls, s)})` : s)
+  // The spec they are signed up as, and the other one they could switch to.
+  const asSpec = mine?.character.spec ?? ''
+  const other = specs.find(s => s !== asSpec)
+
+  async function doSwitch() {
+    setError(null)
+    const res = await signUp(event.id, charId!, mine!.note ?? null, other)
+    if (res.status !== 'ok') { setError(`Switching failed: ${res.message}`); return }
+    const listed = res.payload.attendance?.find(a => a.character.id === charId)?.status === 'waitlist'
+    setNotice(listed ? `${withRole(other!)} is full, so you are on the waitlist.` : `Switched to ${withRole(other!)}. Leadership will accept you again.`)
+    await onChanged()
+  }
+
   async function doSignUp() {
     setError(null)
-    const res = await signUp(event.id, charId!, note.trim() || null)
+    const res = await signUp(event.id, charId!, note.trim() || null, specs.length > 1 ? spec : undefined)
     if (res.status !== 'ok') { setError(`Signing up failed: ${res.message}`); return }
     const n = res.payload.added
     const out = res.payload.left_out ?? []
@@ -60,7 +78,7 @@ export function SignupCard({ event, charId, level, onChanged }: Props) {
       {mine
         ? (
           <p className="text-sm text-[#9ca3af]">
-            {waiting ? <span className="text-amber-400">On the waitlist</span> : mine.status === 'accepted' ? <span className="text-green-400">Accepted</span> : signed ? 'Signed up' : `Left this ${word}`} <span className="text-xs text-[#6b7280]">({mine.status})</span>
+            {waiting ? <span className="text-amber-400">On the waitlist</span> : mine.status === 'accepted' ? <span className="text-green-400">Accepted</span> : signed ? 'Signed up' : `Left this ${word}`}{signed && specs.length > 1 && asSpec && <> as <span className="text-[#e2e4ed]">{withRole(asSpec)}</span></>} <span className="text-xs text-[#6b7280]">({mine.status})</span>
             {waiting && (
               <span className="block text-xs text-amber-400/80">
                 {full.filter(c => c.fits(mine.character)).map(c => `${c.label} ${c.have}/${c.want}`).join(', ') || 'Your spot'} full. Leadership will pull you in if a spot opens; reserves open then.
@@ -81,12 +99,25 @@ export function SignupCard({ event, charId, level, onChanged }: Props) {
       {!closed && !signed && tooLow && <p className="text-sm text-amber-400">This character is level {level}. Raid sign-ups need level {MAX_LEVEL}.</p>}
       {!closed && !signed && !tooLow && (
         <div className="flex gap-3 items-end flex-wrap">
+          {specs.length > 1 && (
+            <div className="basis-full flex flex-col gap-1" role="radiogroup" aria-label="Come as"><span className="forge-label">Come as</span>
+              <div className="flex gap-2 flex-wrap">
+                {specs.map(s => (
+                  <button key={s} type="button" role="radio" aria-checked={s === spec} onClick={() => setSpec(s)}
+                    className={`px-3 py-1.5 rounded border text-sm cursor-pointer transition-colors ${s === spec ? 'border-[#c4af64] bg-[#c4af64]/10 text-[#c4af64]' : 'border-[#2a2d3a] text-[#9ca3af] hover:text-[#e2e4ed] hover:border-[#3a4060]'}`}>{withRole(s)}</button>
+                ))}
+              </div>
+            </div>
+          )}
           <label className="flex flex-col gap-1 flex-1 min-w-48"><span className="forge-label">Note (optional)</span>
             <textarea aria-label="Sign-up note" value={note} onChange={e => setNote(e.target.value)} rows={2} maxLength={500} placeholder="Late by 10 min, bringing consumables..." className={AREA} />
           </label>
           <button type="button" disabled={!charId} onClick={doSignUp} className="forge-btn-active cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">Sign up</button>
           {full.length > 0 && <p className="basis-full text-xs text-amber-400/80">Full: {full.map(c => c.label).join(', ')}. Signing up for a full spot puts you on the waitlist.</p>}
         </div>
+      )}
+      {!closed && signed && !leaving && other && (
+        <button type="button" onClick={doSwitch} className="block text-xs text-[#9ca3af] hover:text-[#c4af64] cursor-pointer">Switch to {withRole(other)}</button>
       )}
       {!closed && signed && !leaving && (
         <button type="button" onClick={() => setLeaving(true)} className="text-xs text-[#6b7280] hover:text-red-400 cursor-pointer">Leave this {word}</button>
