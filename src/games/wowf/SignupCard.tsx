@@ -1,17 +1,19 @@
 import { useState } from 'react'
 import { signUp, withdraw, type ApiEventDetail } from './api'
-import { capFull, eventCaps } from './roster'
+import { MAX_LEVEL, capFull, eventCaps } from './roster'
 
 const AREA = 'bg-[#1a1d27] border border-[#2a2d3a] text-[#e2e4ed] rounded px-3 py-1.5 text-sm w-full focus:outline-none focus:border-[#c4af64] placeholder-[#6b7280]'
 
 interface Props {
   event: ApiEventDetail
   charId: string | null
+  // The chosen character's level; raids need max level to sign up.
+  level?: number
   onChanged: () => void | Promise<void>
 }
 
 // Sign-up status and actions for one character on one event. Mount with key={charId} so drafts reset.
-export function SignupCard({ event, charId, onChanged }: Props) {
+export function SignupCard({ event, charId, level, onChanged }: Props) {
   const [note, setNote] = useState('')
   const [reason, setReason] = useState('')
   const [leaving, setLeaving] = useState(false)
@@ -21,6 +23,7 @@ export function SignupCard({ event, charId, onChanged }: Props) {
   const word = event.kind === 'raid' ? 'raid' : 'event'
   const mine = event.attendance.find(a => a.character.id === charId)
   const signed = !!mine && mine.status !== 'withdrawn'
+  const tooLow = event.kind === 'raid' && level !== undefined && level < MAX_LEVEL
   // Mirrors the server: members can't change anything once it starts or leadership marks attendance.
   const started = Date.parse(event.starts_at) <= Date.now()
   const waiting = mine?.status === 'waitlist'
@@ -75,7 +78,8 @@ export function SignupCard({ event, charId, onChanged }: Props) {
           {' '}Ask leadership if something needs changing.
         </p>
       )}
-      {!closed && !signed && (
+      {!closed && !signed && tooLow && <p className="text-sm text-amber-400">This character is level {level}. Raid sign-ups need level {MAX_LEVEL}.</p>}
+      {!closed && !signed && !tooLow && (
         <div className="flex gap-3 items-end flex-wrap">
           <label className="flex flex-col gap-1 flex-1 min-w-48"><span className="forge-label">Note (optional)</span>
             <textarea aria-label="Sign-up note" value={note} onChange={e => setNote(e.target.value)} rows={2} maxLength={500} placeholder="Late by 10 min, bringing consumables..." className={AREA} />

@@ -9,7 +9,8 @@ import {
 } from './api'
 import { useWowfAccess } from './access'
 import { formatWhen } from './eventTime'
-import { ItemTip, Spinner } from './eventUi'
+import { Spinner } from './eventUi'
+import { ItemTooltip } from './ItemTooltip'
 import { CLASS_COLORS, RESERVE_OUTCOMES } from './roster'
 
 const opt = (v: string): SelectOption => ({ value: v, label: v })
@@ -76,7 +77,7 @@ function Admin() {
       </Link>
     ) },
     { key: 'character', label: 'Character', sortKey: r => r.character.name.toLowerCase(), render: r => <span style={{ color: CLASS_COLORS[r.character.class] ?? '#e2e4ed' }}>{r.character.name}</span> },
-    { key: 'item', label: 'Item', sortKey: r => r.item.name.toLowerCase(), render: r => <><ItemTip tip={r.item.tooltip}>{r.item.name}</ItemTip>{r.item.bosses.length > 0 && <span className="text-xs text-[#6b7280]"> · {bossNames(r.item)}</span>}</> },
+    { key: 'item', label: 'Item', sortKey: r => r.item.name.toLowerCase(), render: r => <><ItemTooltip item={r.item}>{r.item.name}</ItemTooltip>{r.item.bosses.length > 0 && <span className="text-xs text-[#6b7280]"> · {bossNames(r.item)}</span>}</> },
     { key: 'plus', label: 'SR+', sortKey: r => r.plus, render: r => <span className="text-[#c4af64]">+{r.plus}</span>, className: 'text-right' },
     { key: 'outcome', label: 'Outcome', sortKey: r => r.outcome, render: r => (
       <div className="w-32"><Select aria-label={`Outcome ${r.character.name} ${r.item.name}`} options={OUTCOME_OPTS} value={opt(r.outcome)} onChange={o => o && run(() => setReserveOutcome(r.id, o.value), 'Setting the outcome')} /></div>

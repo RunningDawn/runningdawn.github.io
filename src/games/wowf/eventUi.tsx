@@ -1,4 +1,5 @@
-import { useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
+import { ItemTooltip } from './ItemTooltip'
 import { bossNames, bossOrder, imageSrc, type ApiAttendance, type ApiBoss, type ApiDrop, type ApiItem, type ApiReserve, type ItemOption } from './api'
 import { CLASS_COLORS, armoryUrl, capFull, eventCaps, specIcon, type ApiCharacter } from './roster'
 
@@ -89,28 +90,6 @@ export function CharacterOptionLabel({ c }: { c: ApiCharacter }) {
   )
 }
 
-// Item stat lines in a hover card. Fixed to the viewport so tables and scroll areas
-// can't clip it; opens upward in the lower half of the screen.
-export function ItemTip({ tip, className, children }: { tip?: string | null; className?: string; children: ReactNode }) {
-  const [at, setAt] = useState<CSSProperties | null>(null)
-  if (!tip) return <>{children}</>
-  const show = (e: MouseEvent<HTMLElement>) => {
-    const r = e.currentTarget.getBoundingClientRect()
-    const left = Math.max(8, Math.min(r.left, window.innerWidth - 328))
-    setAt(r.top > window.innerHeight / 2 ? { left, bottom: window.innerHeight - r.top + 4 } : { left, top: r.bottom + 4 })
-  }
-  const [head, ...rest] = tip.split('\n')
-  return (
-    <span className={className} onMouseEnter={show} onMouseLeave={() => setAt(null)}>
-      {children}
-      {at && (
-        <span role="tooltip" style={at} className="fixed z-[9999] w-80 max-w-[calc(100vw-16px)] rounded border border-[#3a3d4a] bg-[#0b0c12]/95 px-3 py-2 text-xs leading-5 font-normal text-[#c8cad4] text-left whitespace-pre-line shadow-xl pointer-events-none">
-          <b className="block text-sm text-[#c4af64]">{head}</b>{rest.join('\n')}
-        </span>
-      )}
-    </span>
-  )
-}
 
 export function ArmoryLink({ name, ruleset }: { name: string; ruleset: string }) {
   const url = armoryUrl(name, ruleset)
@@ -118,10 +97,10 @@ export function ArmoryLink({ name, ruleset }: { name: string; ruleset: string })
   return <a href={url} target="_blank" rel="noopener noreferrer" aria-label={`${name} on the armory`} onClick={e => e.stopPropagation()} className="text-[10px] font-normal uppercase tracking-widest text-[#6b7280] hover:text-[#c4af64]">Armory ↗</a>
 }
 
-export function ItemThumb({ item }: { item: Pick<ApiItem, 'image_url' | 'name' | 'tooltip'> }) {
+export function ItemThumb({ item }: { item: Pick<ApiItem, 'image_url' | 'name' | 'tooltip' | 'quality'> }) {
   const src = imageSrc(item as ApiItem)
   return src
-    ? <ItemTip tip={item.tooltip} className="flex shrink-0"><img src={src} alt="" className="w-8 h-8 rounded object-cover border border-[#2a2d3a] shrink-0" /></ItemTip>
+    ? <ItemTooltip item={item} className="flex shrink-0"><img src={src} alt="" className="w-8 h-8 rounded object-cover border border-[#2a2d3a] shrink-0" /></ItemTooltip>
     : <span className="w-8 h-8 rounded bg-[#1a1d27] border border-[#2a2d3a] shrink-0" />
 }
 
@@ -150,7 +129,7 @@ export function LootTable({ bosses, reserves, renderActions }: {
               <div key={i.id} className="flex items-start gap-2">
                 <ItemThumb item={i} />
                 <div className="flex-1 min-w-0 space-y-0.5">
-                  <p className="flex items-center gap-2 text-sm text-[#e2e4ed]"><ItemTip tip={i.tooltip}>{i.name}</ItemTip><ClassBadges classes={i.recommended_classes} />{i.hard_reserved && <HardReserveBadge note={i.hard_reserve_note} />}</p>
+                  <p className="flex items-center gap-2 text-sm text-[#e2e4ed]"><ItemTooltip item={i}>{i.name}</ItemTooltip><ClassBadges classes={i.recommended_classes} />{i.hard_reserved && <HardReserveBadge note={i.hard_reserve_note} />}</p>
                   {i.hard_reserved
                     ? null
                     : rs.length === 0
@@ -196,7 +175,7 @@ export function ReserveGroups({ reserves, renderActions }: {
             <div className="flex items-center gap-2">
               <ItemThumb item={item} />
               <p className="text-sm text-[#e2e4ed] font-medium">
-                <ItemTip tip={item.tooltip}>{item.name}</ItemTip>{item.bosses.length > 0 && <span className="text-xs text-[#6b7280]"> · {bossNames(item)}</span>}
+                <ItemTooltip item={item}>{item.name}</ItemTooltip>{item.bosses.length > 0 && <span className="text-xs text-[#6b7280]"> · {bossNames(item)}</span>}
               </p>
               <ClassBadges classes={item.recommended_classes} />
               {item.hard_reserved && <HardReserveBadge />}
@@ -228,7 +207,7 @@ export function DropRow({ drop, children }: { drop: ApiDrop; children?: ReactNod
   return (
     <div className="flex items-center gap-3 text-sm">
       <ItemThumb item={drop.item} />
-      <span className="text-[#e2e4ed]"><ItemTip tip={drop.item.tooltip}>{drop.item.name}</ItemTip>{drop.boss && <span className="text-xs text-[#6b7280]"> · {drop.boss.name}</span>}</span>
+      <span className="text-[#e2e4ed]"><ItemTooltip item={drop.item}>{drop.item.name}</ItemTooltip>{drop.boss && <span className="text-xs text-[#6b7280]"> · {drop.boss.name}</span>}</span>
       <span className="text-[#4b5563]">→</span>
       {drop.character
         ? <span style={{ color: CLASS_COLORS[drop.character.class] ?? '#e2e4ed' }}>{drop.character.name}</span>
@@ -242,12 +221,12 @@ export function DropRow({ drop, children }: { drop: ApiDrop; children?: ReactNod
 // Option row for an item picker: thumb, name, recommended classes (viewer's class outlined).
 export function ItemOptionLabel({ option, myClass }: { option: ItemOption; myClass?: string }) {
   return (
-    <span className="flex items-center gap-2">
+    <ItemTooltip item={option} className="flex items-center gap-2">
       <ItemThumb item={{ image_url: option.image_url, name: option.label }} />
       <span>{option.label}</span>
       {option.bossNames?.length > 0 && <span className="text-xs text-[#6b7280]">{option.bossNames.join(', ')}</span>}
       <ClassBadges classes={option.classes ?? []} highlight={myClass} />
       {option.hardReserved && <HardReserveBadge />}
-    </span>
+    </ItemTooltip>
   )
 }

@@ -232,6 +232,15 @@ describe('Loot (members)', () => {
     expect(await screen.findByText(`Signed up. 1 preset reserve copied in. This raid allows ${raid.reserve_limit} per character, so these were left out: Sulfuras.`)).toBeInTheDocument()
   })
 
+  it('blocks raid sign-up below max level', async () => {
+    mine.level = 42
+    try {
+      renderAt('/wow-forever/loot/e1', false)
+      expect(await screen.findByText('This character is level 42. Raid sign-ups need level 60.')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Sign up' })).not.toBeInTheDocument()
+    } finally { mine.level = 60 }
+  })
+
   it('only offers characters on the event realm', async () => {
     detail.ruleset = 'PvE'
     renderAt('/wow-forever/loot/e1', false)

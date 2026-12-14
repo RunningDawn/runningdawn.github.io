@@ -18,7 +18,7 @@ function Detail({ eventId }: { eventId: string }) {
   const [event, setEvent] = useState<ApiEventDetail | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const [allChars, setAllChars] = useState<(ReserveCharacter & { ruleset: string; isMain: boolean })[]>([])
+  const [allChars, setAllChars] = useState<(ReserveCharacter & { ruleset: string; isMain: boolean; level: number })[]>([])
   const [raid, setRaid] = useState<ApiRaid | null>(null)
   const [picked, setPicked] = useState<string | null>(null)
   const [itemId, setItemId] = useState<string | null>(null)
@@ -33,7 +33,7 @@ function Detail({ eventId }: { eventId: string }) {
   useEffect(() => {
     listCharacters().then(res => {
       if (res.status !== 'ok') return
-      setAllChars(res.payload.filter(c => !c.archived).map(c => ({ id: c.id, name: c.name, class: c.class, user_id: c.user_id, ruleset: c.ruleset, isMain: c.is_main })))
+      setAllChars(res.payload.filter(c => !c.archived).map(c => ({ id: c.id, name: c.name, class: c.class, user_id: c.user_id, ruleset: c.ruleset, isMain: c.is_main, level: c.level })))
     })
   }, [])
   // The loot list for this event's raid, bosses in kill order.
@@ -108,7 +108,7 @@ function Detail({ eventId }: { eventId: string }) {
             <label className="flex flex-col gap-1 md:w-64"><span className="forge-label">Character</span>
               <Select aria-label="Character" options={charOpts} placeholder="Character" value={charOpts.find(o => o.value === charId) ?? null} onChange={o => setPicked(o?.value ?? null)} />
             </label>
-            <SignupCard key={charId ?? ''} event={event} charId={charId} onChanged={reload} />
+            <SignupCard key={charId ?? ''} event={event} charId={charId} level={characters.find(c => c.id === charId)?.level} onChanged={reload} />
           </div>
         )}
       </section>

@@ -134,6 +134,8 @@ export interface ApiItem {
   hard_reserve_note?: string | null
   // Stat lines from the loot import (plain text, one per line).
   tooltip?: string | null
+  // In-game quality (2 uncommon, 3 rare, 4 epic), for the tooltip name colour.
+  quality?: number | null
   bosses: ApiItemBoss[]
   updated_at: string | null
 }
@@ -516,7 +518,7 @@ export const bossNames = (item: Pick<ApiItem, 'bosses'>) => item.bosses.map(b =>
 
 // Select groups for a raid's loot: each item once, under the first boss (kill order) that drops it.
 // Hard-reserved items stay listed but are flagged so pickers can disable them.
-export type ItemOption = { value: string; label: string; classes: string[]; image_url: string | null; bossNames: string[]; hardReserved: boolean }
+export type ItemOption = { value: string; label: string; classes: string[]; image_url: string | null; bossNames: string[]; hardReserved: boolean; tooltip?: string | null; quality?: number | null }
 export const itemGroups = (bosses: ApiBoss[]) => {
   const ordered = bossOrder(bosses)
   const names = new Map<string, string[]>()
@@ -527,7 +529,7 @@ export const itemGroups = (bosses: ApiBoss[]) => {
       label: b.name,
       options: b.items.filter(i => !seen.has(i.id) && seen.add(i.id)).map((i): ItemOption => ({
         value: i.id, label: i.name, classes: i.recommended_classes, image_url: i.image_url,
-        bossNames: names.get(i.id) ?? [], hardReserved: i.hard_reserved,
+        bossNames: names.get(i.id) ?? [], hardReserved: i.hard_reserved, tooltip: i.tooltip, quality: i.quality,
       })),
     }))
     .filter(g => g.options.length > 0)
