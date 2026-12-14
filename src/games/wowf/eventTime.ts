@@ -15,6 +15,8 @@ export function eventHours(events: ApiEvent[]): Map<string, string[]> {
   return m
 }
 
+export const fmtDuration = (m: number) => `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`
+
 export function formatWhen(iso: string) {
   return new Date(iso).toLocaleString('en-US', {
     weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',

@@ -95,6 +95,9 @@ export interface ApiEvent {
   created_by: string | null
   data: Record<string, unknown>
   updated_at: string | null
+  // Event list only: who is coming by role (withdrawn/denied left out) and the reserve count.
+  signups?: ApiRoleCount
+  reserve_count?: number
 }
 
 export interface EventBody {
@@ -156,6 +159,9 @@ export interface ApiAttendance {
   character: ReserveCharacter
   status: string
   note: string | null
+  // When the row was first created (a withdraw and re-sign keeps it); self_signed is false when leadership added them.
+  signed_at?: string | null
+  self_signed?: boolean
 }
 
 export interface ApiDrop {

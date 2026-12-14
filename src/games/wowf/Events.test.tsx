@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { AuthContext, type AuthContextType } from '../../auth/authContext'
@@ -51,6 +51,7 @@ const guild: GuildRosterEntry[] = [
 ]
 
 let detail: ApiEventDetail
+let listed: ApiEvent[]
 let raids: ApiRaid[]
 let all: ApiReserveWithEvent[]
 let presets: ApiItem[]
@@ -59,6 +60,7 @@ const calls: { method: string; url: string; body?: Record<string, unknown> }[] =
 
 beforeEach(() => {
   calls.length = 0
+  listed = [raid, pvp]
   detail = { ...raid, reserves: [], attendance: [], drops: [] }
   raids = [{
     ...mc, position: 1, active: true, bosses: [
@@ -76,7 +78,7 @@ beforeEach(() => {
     const method = init?.method ?? 'GET'
     const body = init?.body && typeof init.body === 'string' ? JSON.parse(init.body) : undefined
     calls.push({ method, url: u, body })
-    if (path.endsWith('/events') && method === 'GET') return Promise.resolve(ok([raid, pvp]))
+    if (path.endsWith('/events') && method === 'GET') return Promise.resolve(ok(listed))
     if (path.endsWith('/events') && method === 'POST') return Promise.resolve(ok({ ...raid, id: 'e3', ...body }))
     if (path.endsWith('/availability/summary')) return Promise.resolve(ok({ slots: {}, best: [{ start: '2099-11-07T20:00:00Z', hours: 2, total: 4, tank: 1, healer: 1, dps: 2, none: 0 }] }))
     if (path.endsWith('/availability/window')) return Promise.resolve(ok({ users: [{ user_id: 'u1', username: 'Jakob', nickname: null, role: 'Tank' }], hours: [{ at: '2099-11-07T20:00:00Z', user_ids: ['u1'] }], free_all: ['u1'] }))
@@ -278,6 +280,24 @@ describe('Events (leadership)', () => {
     })
   })
 
+  it('shows sign-up counts on cards and tucks past events into a dropdown', async () => {
+    listed = [
+      { ...raid, notes: 'Bring FR gear', data: { composition: { tank: 2, healer: 1, dps: 5 } }, signups: { total: 4, tank: 1, healer: 1, dps: 2, none: 0 }, reserve_count: 6 },
+      { ...pvp, id: 'e0', name: 'Old night', starts_at: '2020-01-01T20:00:00Z' },
+    ]
+    renderAt('/wow-forever/events', true)
+    const card = await screen.findByRole('link', { name: 'MC night' })
+    expect(card).toHaveTextContent('4 signed')
+    expect(card).toHaveTextContent('Tanks 1/2')
+    expect(card).toHaveTextContent('Healers 1/1')
+    expect(card).toHaveTextContent('6 reserved')
+    expect(card).toHaveTextContent('3h')
+    expect(card).toHaveTextContent('Bring FR gear')
+    const past = screen.getByText('Past events (1)').closest('details')!
+    expect(past).not.toHaveAttribute('open')
+    expect(within(past).getByRole('link', { name: 'Old night', hidden: true })).toBeInTheDocument()
+  })
+
   it('fills start and duration from a best time in the modal', async () => {
     const user = userEvent.setup()
     renderAt('/wow-forever/events', true)
@@ -295,7 +315,8 @@ describe('Events (leadership)', () => {
     const sign = (id: string, name: string, cls: string, user_id: string, role: string | null, status = 'signed') =>
       ({ character: { id, name, class: cls, user_id, role }, status, note: null })
     detail.attendance = [
-      sign('c1', 'Thrall', 'Shaman', 'u1', 'Healer'), sign('c2', 'Jaina', 'Mage', 'u2', null),
+      { ...sign('c1', 'Thrall', 'Shaman', 'u1', 'Healer'), signed_at: '2099-11-02T10:00:00Z', self_signed: true },
+      { ...sign('c2', 'Jaina', 'Mage', 'u2', null), signed_at: '2099-11-01T10:00:00Z', self_signed: false },
       sign('c9', 'Gone', 'Rogue', 'u9', 'Melee DPS', 'withdrawn'),
     ]
     detail.reserves = [{ id: 'r1', event_id: 'e1', character: detail.attendance[0].character, item, plus: 0, outcome: 'reserved', created_by: null, created_at: null }]
@@ -306,6 +327,13 @@ describe('Events (leadership)', () => {
     await waitFor(() => expect(healers).toHaveTextContent('Restoration Shaman'))
     expect(healers).toHaveTextContent('Jak')
     expect(healers).toHaveTextContent('1/2 SR')
+    // Jaina was added a day earlier, so she is first in line.
+    expect(healers).toHaveTextContent('#2')
+    expect(healers).toHaveTextContent(/Signed up .*Nov 2/)
+    expect(healers).toHaveTextContent('Lv 60')
+    expect(within(healers).getByTitle('Sulfuras')).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'No role' })).toHaveTextContent('#1')
+    expect(screen.getByRole('group', { name: 'No role' })).toHaveTextContent(/Added by leadership .*Nov 1/)
     expect(screen.getByRole('group', { name: 'No role' })).toHaveTextContent('0/2 SR')
     expect(screen.getByRole('group', { name: 'Not coming' })).toHaveTextContent('Gone')
     expect(screen.queryByRole('group', { name: 'Tank' })).not.toBeInTheDocument()

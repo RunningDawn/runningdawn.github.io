@@ -34,7 +34,7 @@ function Manager() {
     <div className="space-y-6">
       {error && <p className="text-sm text-red-400">{error}</p>}
       <button type="button" onClick={() => setCreating(true)} className="forge-btn-active cursor-pointer">+ New event</button>
-      <EventList events={events} linkBase="/wow-forever/events" emptyText="Nothing scheduled." />
+      <EventList events={events} linkBase="/wow-forever/events" emptyText="Nothing scheduled." collapsePast />
       {creating && <EventForm initial={null} onSave={create} onClose={() => setCreating(false)} />}
     </div>
   )
