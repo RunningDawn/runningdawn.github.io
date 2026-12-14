@@ -4,7 +4,7 @@ import { DataTable, type Column } from '../../components/DataTable'
 import { Select, type SelectOption } from '../../components/Select'
 import { listDrops, listEvents, type ApiDrop, type ApiEvent } from './api'
 import { formatWhen } from './eventTime'
-import { DropKind, Spinner } from './eventUi'
+import { DropKind, ItemTip, Spinner } from './eventUi'
 import { CLASS_COLORS } from './roster'
 
 const ANY = ''
@@ -44,7 +44,7 @@ function History() {
         <span className="text-xs text-[#6b7280]">{d.event.starts_at ? formatWhen(d.event.starts_at) : ''}</span> {d.event.name}
       </Link>
     ) },
-    { key: 'item', label: 'Item', sortKey: d => d.item.name.toLowerCase(), render: d => <>{d.item.name}{d.boss && <span className="text-xs text-[#6b7280]"> · {d.boss.name}</span>}</> },
+    { key: 'item', label: 'Item', sortKey: d => d.item.name.toLowerCase(), render: d => <><ItemTip tip={d.item.tooltip}>{d.item.name}</ItemTip>{d.boss && <span className="text-xs text-[#6b7280]"> · {d.boss.name}</span>}</> },
     { key: 'winner', label: 'Winner', sortKey: d => d.character?.name.toLowerCase() ?? '', render: d => d.character
       ? <span style={{ color: CLASS_COLORS[d.character.class] ?? '#e2e4ed' }}>{d.character.name}</span>
       : <span className="text-[#6b7280]">Disenchanted</span> },

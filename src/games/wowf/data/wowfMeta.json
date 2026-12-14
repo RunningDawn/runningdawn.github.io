@@ -192,7 +192,7 @@
     "denied",
     "withdrawn"
   ],
-  "maxReserveLimit": 2,
+  "maxReserveLimit": 4,
   "plusStep": 10,
   "maxEventName": 80,
   "seedRaids": [

@@ -5,7 +5,8 @@ import { EventList } from './EventList'
 import { ItemOptionLabel, Spinner } from './eventUi'
 import { MAX_RESERVE_LIMIT, type ApiCharacter } from './roster'
 
-const same = (a: string[], b: string[]) => a.length === b.length && [...a].sort().every((v, i) => v === [...b].sort()[i])
+// Order matters: it is the priority order.
+const same = (a: string[], b: string[]) => a.length === b.length && a.every((v, i) => v === b[i])
 
 // Standing reserves per character: picked once here, copied into each raid on sign-up.
 function Presets() {
@@ -64,12 +65,14 @@ function Presets() {
         <label className="flex flex-col gap-1 w-56"><span className="forge-label">Character</span>
           <Select aria-label="Character" options={charOpts} value={charOpts.find(o => o.value === charId) ?? null} onChange={o => setCharId(o?.value ?? null)} />
         </label>
-        <p className="text-xs text-[#6b7280] pb-2">Up to {MAX_RESERVE_LIMIT} per raid. Signing up for a raid copies these in; you can still change them on the raid itself.</p>
+        <p className="text-xs text-[#6b7280] pb-2">Up to {MAX_RESERVE_LIMIT} per raid. Signing up for a raid copies these in; you can still change them on the raid itself. When a raid allows fewer, the top of your priority list goes in first.</p>
       </div>
       {withLoot.length === 0 && <p className="text-sm text-[#6b7280]">No loot entered yet.</p>}
       {withLoot.map(({ raid, groups }) => {
         const all = groups.flatMap(g => g.options)
-        const mine = all.filter(o => picked.includes(o.value))
+        // In priority order, which is the order of `picked`.
+        const mine = picked.flatMap(id => all.find(o => o.value === id) ?? [])
+        const swap = (a: string, b: string) => setPicked(picked.map(id => (id === a ? b : id === b ? a : id)))
         const full = mine.length >= MAX_RESERVE_LIMIT
         return (
           <label key={raid.id} className="flex flex-col gap-1"><span className="forge-label">{raid.name}</span>
@@ -84,6 +87,18 @@ function Presets() {
               formatOptionLabel={(o, meta) => (meta.context === 'value' ? o.label : <ItemOptionLabel option={o as ItemOption} myClass={myClass} />)}
               onChange={next => setPicked([...picked.filter(id => !all.some(o => o.value === id)), ...next.map(o => o.value)])}
             />
+            {mine.length > 1 && (
+              <ol className="mt-1 space-y-0.5 text-sm text-[#e2e4ed]">
+                {mine.map((o, n) => (
+                  <li key={o.value} className="flex items-center gap-2">
+                    <span className="w-4 text-xs text-[#6b7280]">{n + 1}.</span>
+                    <span className="flex-1 truncate">{o.label}</span>
+                    <button type="button" disabled={n === 0} onClick={() => swap(o.value, mine[n - 1].value)} aria-label={`Move ${o.label} up`} className="text-[10px] text-[#6b7280] hover:text-[#e2e4ed] cursor-pointer disabled:opacity-30 disabled:cursor-default">▲</button>
+                    <button type="button" disabled={n === mine.length - 1} onClick={() => swap(o.value, mine[n + 1].value)} aria-label={`Move ${o.label} down`} className="text-[10px] text-[#6b7280] hover:text-[#e2e4ed] cursor-pointer disabled:opacity-30 disabled:cursor-default">▼</button>
+                  </li>
+                ))}
+              </ol>
+            )}
           </label>
         )
       })}

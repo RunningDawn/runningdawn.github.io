@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { AuthContext, type AuthContextType } from '../../auth/authContext'
@@ -58,8 +58,10 @@ let presets: ApiItem[]
 let audit: ApiAudit[]
 const calls: { method: string; url: string; body?: Record<string, unknown> }[] = []
 
+let leftOut: string[] = []
 beforeEach(() => {
   calls.length = 0
+  leftOut = []
   listed = [raid, pvp]
   detail = { ...raid, reserves: [], attendance: [], drops: [] }
   raids = [{
@@ -121,7 +123,7 @@ beforeEach(() => {
     }
     if (path.endsWith('/events/e1/signup')) {
       detail.attendance.push({ character: { id: 'c1', name: 'Thrall', class: 'Shaman', user_id: 'u1' }, status: 'signed', note: body.note })
-      return Promise.resolve(ok({ ...detail, added: presets.length }))
+      return Promise.resolve(ok({ ...detail, added: presets.length, left_out: leftOut }))
     }
     if (path.endsWith('/events/e1/withdraw')) {
       const a = detail.attendance.find(a => a.character.id === body.character_id)!
@@ -130,7 +132,7 @@ beforeEach(() => {
       return Promise.resolve(ok(detail))
     }
     if (path.endsWith('/characters/c1/reserves')) {
-      if (method === 'PUT') presets = [item].filter(i => body.item_ids.includes(i.id))
+      if (method === 'PUT') presets = body.item_ids.map((id: string) => raids[0].bosses.flatMap(b => b.items).find(i => i.id === id)!)
       return Promise.resolve(ok(presets))
     }
     if (path.endsWith('/events/e1/drops')) {
@@ -209,6 +211,25 @@ describe('Loot (members)', () => {
     await user.click(screen.getByRole('button', { name: 'Save reserves' }))
     expect(await screen.findByText('Reserves saved.')).toBeInTheDocument()
     expect(calls.find(c => c.url.endsWith('/characters/c1/reserves') && c.method === 'PUT')!.body).toEqual({ item_ids: ['i1'] })
+  })
+
+  it('orders presets by priority and says which ones a raid left out', async () => {
+    const user = userEvent.setup()
+    const brand = { ...item, id: 'i2', name: 'Brand' }
+    raids[0].bosses[0].items = [item, brand]
+    presets = [item, brand]
+    renderAt('/wow-forever/loot', false)
+    await user.click(await screen.findByRole('button', { name: 'Move Brand up' }))
+    await user.click(screen.getByRole('button', { name: 'Save reserves' }))
+    expect(await screen.findByText('Reserves saved.')).toBeInTheDocument()
+    expect(calls.find(c => c.url.endsWith('/characters/c1/reserves') && c.method === 'PUT')!.body).toEqual({ item_ids: ['i2', 'i1'] })
+    cleanup()
+
+    presets = [brand]
+    leftOut = ['Sulfuras']
+    renderAt('/wow-forever/loot/e1', false)
+    await user.click(await screen.findByRole('button', { name: 'Sign up' }))
+    expect(await screen.findByText(`Signed up. 1 preset reserve copied in. This raid allows ${raid.reserve_limit} per character, so these were left out: Sulfuras.`)).toBeInTheDocument()
   })
 
   it('only offers characters on the event realm', async () => {

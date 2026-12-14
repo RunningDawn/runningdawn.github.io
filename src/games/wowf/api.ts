@@ -255,7 +255,7 @@ export function putPresets(characterId: string, itemIds: string[]) {
 }
 
 export function signUp(eventId: string, characterId: string, note: string | null) {
-  return forgeFetch<ApiEventDetail & { added: number }>(`${BASE}/events/${eventId}/signup`, {
+  return forgeFetch<ApiEventDetail & { added: number; left_out?: string[] }>(`${BASE}/events/${eventId}/signup`, {
     method: 'POST', body: JSON.stringify({ character_id: characterId, note }),
   })
 }

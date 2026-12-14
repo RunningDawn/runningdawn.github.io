@@ -33,8 +33,11 @@ export function SignupCard({ event, charId, onChanged }: Props) {
     const res = await signUp(event.id, charId!, note.trim() || null)
     if (res.status !== 'ok') { setError(`Signing up failed: ${res.message}`); return }
     const n = res.payload.added
+    const out = res.payload.left_out ?? []
     const listed = res.payload.attendance?.find(a => a.character.id === charId)?.status === 'waitlist'
-    setNotice(listed ? 'That spot is full, so you are on the waitlist.' : n > 0 ? `Signed up. ${n} preset reserve${n === 1 ? '' : 's'} copied in.` : 'Signed up.')
+    const copied = n > 0 ? ` ${n} preset reserve${n === 1 ? '' : 's'} copied in.` : ''
+    const skipped = out.length > 0 ? ` This raid allows ${event.reserve_limit} per character, so these were left out: ${out.join(', ')}.` : ''
+    setNotice(listed ? 'That spot is full, so you are on the waitlist.' : `Signed up.${copied}${skipped}`)
     setNote('')
     await onChanged()
   }

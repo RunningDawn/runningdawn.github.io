@@ -9,7 +9,7 @@ import {
   uploadItemImage, type ApiBoss, type ApiItem, type ApiRaid, type ItemBody, type RaidBody,
 } from './api'
 import { useWowfAccess } from './access'
-import { ClassBadges, HardReserveBadge, Spinner } from './eventUi'
+import { ClassBadges, HardReserveBadge, ItemTip, Spinner } from './eventUi'
 import { CLASSES, SLOTS, reorder } from './roster'
 
 const opt = (v: string): SelectOption => ({ value: v, label: v })
@@ -231,8 +231,8 @@ function BossBlock({ boss, run, onEditItem, onAddItem, onAttachItem, dragProps, 
         <div className="divide-y divide-[#1e2130]">
           {boss.items.map(item => (
             <div key={item.id} className="flex items-center gap-3 px-4 py-2 text-sm">
-              {imageSrc(item) ? <img src={imageSrc(item)!} alt="" title={item.tooltip ?? undefined} className="w-8 h-8 rounded object-cover border border-[#2a2d3a]" /> : <span className="w-8 h-8 rounded bg-[#1a1d27] border border-[#2a2d3a]" />}
-              <span className="text-[#e2e4ed]" title={item.tooltip ?? undefined}>{item.name}</span>
+              {imageSrc(item) ? <ItemTip tip={item.tooltip} className="flex shrink-0"><img src={imageSrc(item)!} alt="" className="w-8 h-8 rounded object-cover border border-[#2a2d3a]" /></ItemTip> : <span className="w-8 h-8 rounded bg-[#1a1d27] border border-[#2a2d3a]" />}
+              <span className="text-[#e2e4ed]"><ItemTip tip={item.tooltip}>{item.name}</ItemTip></span>
               {item.hard_reserved && <HardReserveBadge note={item.hard_reserve_note} />}
               {item.bosses.length > 1 && <span className="text-xs text-[#6b7280]" title="Drops from">also: {bossNames({ bosses: item.bosses.filter(b => b.id !== boss.id) })}</span>}
               {item.slot && <span className="text-xs text-[#6b7280]">{item.slot}</span>}
