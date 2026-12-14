@@ -12,7 +12,7 @@ import { useWowfAccess } from './access'
 import { EventForm } from './EventForm'
 import { fmtDuration, formatWhen } from './eventTime'
 import { CancelledBadge, CompositionLine, DropRow, ItemOptionLabel, KindBadge, OutcomeTag, ReserveGroups, SpecIcon, Spinner, StyleBadge } from './eventUi'
-import { ATTENDANCE_STATUSES, CLASS_COLORS, MAX_LEVEL, RESERVE_OUTCOMES, ROLES, eventComposition, eventStyle } from './roster'
+import { ATTENDANCE_STATUSES, CLASS_COLORS, MAX_LEVEL, RESERVE_OUTCOMES, ROLES, eventStyle } from './roster'
 
 const opt = (v: string): SelectOption => ({ value: v, label: v })
 const OUTCOME_OPTS = RESERVE_OUTCOMES.map(opt)
@@ -154,18 +154,24 @@ function Manage({ eventId }: { eventId: string }) {
   // People by role; withdrawn and denied sit apart so the role counts match who is coming.
   const out = (status: string) => status === 'withdrawn' || status === 'denied'
   // Sign-up order (first come, first served): earliest first, numbered across everyone coming.
-  const coming = event.attendance.filter(a => !out(a.status)).sort((a, b) => (a.signed_at ?? '').localeCompare(b.signed_at ?? ''))
-  const place = new Map(coming.map((a, i) => [a.character.id, i + 1]))
+  const bySignup = [...event.attendance].sort((a, b) => (a.signed_at ?? '').localeCompare(b.signed_at ?? ''))
+  const coming = bySignup.filter(a => !out(a.status) && a.status !== 'waitlist')
+  // Waiting for a spot (their role, class or spec was full); numbered on their own.
+  const waitlist = bySignup.filter(a => a.status === 'waitlist')
+  // Signed up but not yet accepted by leadership.
+  const pending = coming.filter(a => a.status === 'signed')
+  const place = new Map([...coming, ...waitlist].map((a, i) => [a.character.id, i < coming.length ? i + 1 : i - coming.length + 1]))
   const groups = [
     ...ROLES.map(r => ({ label: r, people: coming.filter(a => a.character.role === r) })),
     { label: 'No role', people: coming.filter(a => !ROLES.includes(a.character.role ?? '')) },
+    { label: 'Waitlist', people: waitlist },
     { label: 'Not coming', people: event.attendance.filter(a => out(a.status)) },
   ].filter(g => g.people.length > 0)
   const info = new Map(guild.map(c => [c.id, c]))
   const srOf = (id: string) => event.reserves.filter(r => r.character.id === id)
 
   function addPerson(characterId: string) {
-    run(() => putAttendance(event!.id, [{ character_id: characterId, status: 'signed' }]), 'Adding the person')
+    run(() => putAttendance(event!.id, [{ character_id: characterId, status: 'accepted' }]), 'Adding the person')
   }
 
   function award(characterId: string | null) {
@@ -205,7 +211,7 @@ function Manage({ eventId }: { eventId: string }) {
           <h2 className="text-lg font-semibold text-[#e2e4ed]">{event.name}</h2>
           {event.locked && <span className="text-[10px] uppercase tracking-widest text-red-400">locked</span>}
           {event.cancelled && <CancelledBadge />}
-          <CompositionLine wanted={eventComposition(event.data)} attendance={event.attendance} />
+          <CompositionLine data={event.data} attendance={event.attendance} />
           <span className="ml-auto flex items-center gap-3 text-xs">
             {event.kind === 'raid' && (
               <button type="button" onClick={() => run(() => updateEvent(event.id, { ...bodyOf(event), locked: !event.locked }), event.locked ? 'Unlocking' : 'Locking')} className="text-[#9ca3af] hover:text-[#c4af64] cursor-pointer">
@@ -237,8 +243,12 @@ function Manage({ eventId }: { eventId: string }) {
 
       <section className="space-y-3">
         <div className="flex items-center gap-3 flex-wrap">
-          <h3 className="forge-label">People{event.attendance.length > 0 && ` (${coming.length} coming)`}</h3>
-          <div className="w-64 ml-auto">
+          <h3 className="forge-label">People{event.attendance.length > 0 && ` (${coming.length} coming${pending.length ? `, ${pending.length} to accept` : ''}${waitlist.length ? `, ${waitlist.length} waitlisted` : ''})`}</h3>
+          {pending.length > 1 && (
+            <button type="button" className="forge-btn cursor-pointer text-xs ml-auto"
+              onClick={() => run(() => putAttendance(event.id, pending.map(a => ({ character_id: a.character.id, status: 'accepted' }))), 'Accepting')}>Accept all {pending.length}</button>
+          )}
+          <div className={`w-64 ${pending.length > 1 ? '' : 'ml-auto'}`}>
             <Select aria-label="Add person" placeholder="Add person…" options={addOpts} value={null} isSearchable onChange={o => { if (o) addPerson(o.value) }} />
           </div>
         </div>
@@ -265,6 +275,15 @@ function Manage({ eventId }: { eventId: string }) {
                     </span>
                     {event.kind === 'raid' && (
                       <span className={`text-xs shrink-0 ${sr === 0 ? 'text-amber-400' : 'text-[#c4af64]'}`} title={sr ? srs.map(r => r.item.name).join(', ') : 'No soft reserves yet'}>{sr}/{event.reserve_limit} SR</span>
+                    )}
+                    {a.status === 'accepted' && <span className="text-[10px] uppercase tracking-widest text-green-400 shrink-0">accepted</span>}
+                    {a.status === 'signed' && (
+                      <button type="button" aria-label={`Accept ${a.character.name}`} className="forge-btn-active cursor-pointer text-xs shrink-0"
+                        onClick={() => run(() => putAttendance(event.id, [{ character_id: a.character.id, status: 'accepted' }]), 'Accepting')}>Accept</button>
+                    )}
+                    {a.status === 'waitlist' && (
+                      <button type="button" aria-label={`Pull in ${a.character.name}`} title="Accept them into a spot; their preset reserves are copied in" className="forge-btn-active cursor-pointer text-xs shrink-0"
+                        onClick={() => run(() => putAttendance(event.id, [{ character_id: a.character.id, status: 'accepted' }]), 'Pulling them in')}>Pull in</button>
                     )}
                     <div className="w-32">
                       <Select aria-label={`Attendance ${a.character.name}`} options={STATUS_OPTS} value={opt(marks[a.character.id] ?? a.status)} onChange={o => o && setMarks(m => ({ ...m, [a.character.id]: o.value }))} />

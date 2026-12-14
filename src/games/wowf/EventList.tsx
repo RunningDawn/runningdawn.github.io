@@ -26,7 +26,7 @@ export function EventList({ events, linkBase, emptyText, collapsePast = false }:
         </div>
         {s && (
           <div className="text-xs text-right shrink-0">
-            <p className="text-[#e2e4ed]">{s.total} signed</p>
+            <p className="text-[#e2e4ed]">{s.total} signed{!!s.accepted && <span className="text-green-400"> &middot; {s.accepted} accepted</span>}{!!s.waitlist && <span className="text-amber-400"> &middot; {s.waitlist} waitlisted</span>}</p>
             <p className="flex gap-2 justify-end">
               {BUCKETS.map(b => (
                 <span key={b} className={!wanted ? 'text-[#9ca3af]' : s[b] >= wanted[b] ? 'text-green-400' : 'text-amber-400'}>{BUCKET_LABELS[b]} {wanted ? `${s[b]}/${wanted[b]}` : s[b]}</span>

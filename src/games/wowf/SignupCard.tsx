@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { signUp, withdraw, type ApiEventDetail } from './api'
+import { capFull, eventCaps } from './roster'
 
 const AREA = 'bg-[#1a1d27] border border-[#2a2d3a] text-[#e2e4ed] rounded px-3 py-1.5 text-sm w-full focus:outline-none focus:border-[#c4af64] placeholder-[#6b7280]'
 
@@ -22,7 +23,9 @@ export function SignupCard({ event, charId, onChanged }: Props) {
   const signed = !!mine && mine.status !== 'withdrawn'
   // Mirrors the server: members can't change anything once it starts or leadership marks attendance.
   const started = Date.parse(event.starts_at) <= Date.now()
-  const recorded = !!mine && mine.status !== 'signed' && mine.status !== 'withdrawn'
+  const waiting = mine?.status === 'waitlist'
+  const recorded = !!mine && !['signed', 'accepted', 'waitlist', 'withdrawn'].includes(mine.status)
+  const full = eventCaps(event.data, event.attendance).filter(capFull)
   const closed = event.locked || started || recorded
 
   async function doSignUp() {
@@ -30,7 +33,8 @@ export function SignupCard({ event, charId, onChanged }: Props) {
     const res = await signUp(event.id, charId!, note.trim() || null)
     if (res.status !== 'ok') { setError(`Signing up failed: ${res.message}`); return }
     const n = res.payload.added
-    setNotice(n > 0 ? `Signed up. ${n} preset reserve${n === 1 ? '' : 's'} copied in.` : 'Signed up.')
+    const listed = res.payload.attendance?.find(a => a.character.id === charId)?.status === 'waitlist'
+    setNotice(listed ? 'That spot is full, so you are on the waitlist.' : n > 0 ? `Signed up. ${n} preset reserve${n === 1 ? '' : 's'} copied in.` : 'Signed up.')
     setNote('')
     await onChanged()
   }
@@ -50,7 +54,14 @@ export function SignupCard({ event, charId, onChanged }: Props) {
       {mine
         ? (
           <p className="text-sm text-[#9ca3af]">
-            {signed ? 'Signed up' : `Left this ${word}`} <span className="text-xs text-[#6b7280]">({mine.status})</span>
+            {waiting ? <span className="text-amber-400">On the waitlist</span> : mine.status === 'accepted' ? <span className="text-green-400">Accepted</span> : signed ? 'Signed up' : `Left this ${word}`} <span className="text-xs text-[#6b7280]">({mine.status})</span>
+            {waiting && (
+              <span className="block text-xs text-amber-400/80">
+                {full.filter(c => c.fits(mine.character)).map(c => `${c.label} ${c.have}/${c.want}`).join(', ') || 'Your spot'} full. Leadership will pull you in if a spot opens; reserves open then.
+              </span>
+            )}
+            {mine.status === 'signed' && <span className="block text-xs text-[#6b7280]">Waiting for leadership to accept you.</span>}
+            {mine.status === 'accepted' && <span className="block text-xs text-[#6b7280]">Leadership confirmed your spot.</span>}
             {mine.note && <span className="block text-xs text-[#6b7280] whitespace-pre-wrap">{mine.note}</span>}
           </p>
         )
@@ -67,6 +78,7 @@ export function SignupCard({ event, charId, onChanged }: Props) {
             <textarea aria-label="Sign-up note" value={note} onChange={e => setNote(e.target.value)} rows={2} maxLength={500} placeholder="Late by 10 min, bringing consumables..." className={AREA} />
           </label>
           <button type="button" disabled={!charId} onClick={doSignUp} className="forge-btn-active cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">Sign up</button>
+          {full.length > 0 && <p className="basis-full text-xs text-amber-400/80">Full: {full.map(c => c.label).join(', ')}. Signing up for a full spot puts you on the waitlist.</p>}
         </div>
       )}
       {!closed && signed && !leaving && (

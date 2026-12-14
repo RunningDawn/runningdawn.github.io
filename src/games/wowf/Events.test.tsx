@@ -228,6 +228,7 @@ describe('Loot (members)', () => {
     expect(await screen.findByText('Signed up. 1 preset reserve copied in.')).toBeInTheDocument()
     expect(calls.find(c => c.url.endsWith('/events/e1/signup'))!.body).toEqual({ character_id: 'c1', note: 'late 10' })
     expect(screen.getByText('Signed up')).toBeInTheDocument()
+    expect(screen.getByText('Waiting for leadership to accept you.')).toBeInTheDocument()
 
     await user.click(screen.getByRole('combobox', { name: 'Item' }))
     expect(await screen.findByText('Free roll')).toBeInTheDocument()
@@ -244,6 +245,92 @@ describe('Loot (members)', () => {
     expect(await screen.findByText('Left this raid')).toBeInTheDocument()
     expect(calls.find(c => c.url.endsWith('/events/e1/withdraw'))!.body).toEqual({ character_id: 'c1', reason: 'sick' })
     expect(screen.getByText('withdrawn')).toBeInTheDocument()
+  })
+})
+
+describe('Waitlist', () => {
+  const healer = (id: string, name: string, cls: string, spec: string, status: string, signed_at: string) =>
+    ({ character: { id, name, class: cls, user_id: `u-${id}`, role: 'Healer', spec }, status, note: null, signed_at, self_signed: true })
+
+  it('tells a member they are waitlisted, why, and holds reserves', async () => {
+    detail.data = { composition: { tank: 2, healer: 1, dps: 5 }, limits: { 'Shaman/Restoration': 1 } }
+    detail.attendance = [
+      healer('c7', 'Anduin', 'Priest', 'Holy', 'signed', '2099-11-01T10:00:00Z'),
+      { ...healer('c1', 'Thrall', 'Shaman', 'Restoration', 'waitlist', '2099-11-02T10:00:00Z'), character: { id: 'c1', name: 'Thrall', class: 'Shaman', user_id: 'u1', role: 'Healer', spec: 'Restoration' } },
+    ]
+    renderAt('/wow-forever/loot/e1', false)
+    expect(await screen.findByText('On the waitlist')).toBeInTheDocument()
+    // Only the full cap is named: nobody holds the Restoration Shaman spot.
+    expect(screen.getByText(/^Healers 1\/1 full\. Leadership will pull you in/)).toBeInTheDocument()
+    expect(screen.getByText('Restoration Shaman 0/1')).toBeInTheDocument()
+    expect(screen.getByText('You are on the waitlist; reserves open once leadership pulls you in.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Sign up' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Leave this raid' })).toBeInTheDocument()
+  })
+
+  it('warns before signing up for a full spot', async () => {
+    detail.data = { composition: { tank: 0, healer: 1, dps: 0 } }
+    detail.attendance = [healer('c7', 'Anduin', 'Priest', 'Holy', 'signed', '2099-11-01T10:00:00Z')]
+    renderAt('/wow-forever/loot/e1', false)
+    expect(await screen.findByText('Full: Healers. Signing up for a full spot puts you on the waitlist.')).toBeInTheDocument()
+  })
+
+  it('lists the waitlist for leadership in sign-up order and pulls someone in', async () => {
+    detail.data = { composition: { tank: 0, healer: 1, dps: 0 } }
+    detail.attendance = [
+      healer('c7', 'Anduin', 'Priest', 'Holy', 'signed', '2099-11-01T10:00:00Z'),
+      healer('c8', 'Late', 'Druid', 'Restoration', 'waitlist', '2099-11-03T10:00:00Z'),
+      healer('c2', 'Jaina', 'Priest', 'Holy', 'waitlist', '2099-11-02T10:00:00Z'),
+    ]
+    renderAt('/wow-forever/events/e1', true)
+    const list = await screen.findByRole('group', { name: 'Waitlist' })
+    expect(list).toHaveTextContent(/#1.*Jaina.*#2.*Late/)
+    expect(screen.getByRole('group', { name: 'Healer' })).toHaveTextContent('Healer (1)')
+    expect(screen.getByText('People (1 coming, 1 to accept, 2 waitlisted)')).toBeInTheDocument()
+    expect(screen.getByText('Healers 1/1')).toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Pull in Jaina' }))
+    await waitFor(() => expect(calls.find(c => c.url.endsWith('/attendance') && c.method === 'PUT')?.body)
+      .toEqual({ entries: [{ character_id: 'c2', status: 'accepted' }] }))
+    await waitFor(() => expect(screen.getByRole('group', { name: 'Healer' })).toHaveTextContent('Healer (2)'))
+  })
+
+  it('accepts a sign-up and shows the member they are in', async () => {
+    detail.attendance = [healer('c2', 'Jaina', 'Priest', 'Holy', 'signed', '2099-11-02T10:00:00Z')]
+    const view = renderAt('/wow-forever/events/e1', true)
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Accept Jaina' }))
+    await waitFor(() => expect(calls.find(c => c.url.endsWith('/attendance') && c.method === 'PUT')?.body)
+      .toEqual({ entries: [{ character_id: 'c2', status: 'accepted' }] }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Accept Jaina' })).not.toBeInTheDocument())
+    expect(screen.getByText('People (1 coming)')).toBeInTheDocument()
+    view.unmount()
+
+    detail.attendance = [{ character: { id: 'c1', name: 'Thrall', class: 'Shaman', user_id: 'u1' }, status: 'accepted', note: null }]
+    renderAt('/wow-forever/loot/e1', false)
+    expect(await screen.findByText('Accepted')).toBeInTheDocument()
+    expect(screen.getByText('Leadership confirmed your spot.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Leave this raid' })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Item' })).toBeInTheDocument()
+  })
+
+  it('saves class and spec limits from the event form', async () => {
+    const user = userEvent.setup()
+    renderAt('/wow-forever/events', true)
+    await user.click(await screen.findByRole('button', { name: '+ New event' }))
+    await user.type(screen.getByLabelText('Event name'), 'Capped')
+    await user.click(screen.getByRole('combobox', { name: 'Duration hours' }))
+    await user.click(screen.getByRole('option', { name: '2 h' }))
+    await user.click(screen.getByRole('combobox', { name: 'Duration minutes' }))
+    await user.click(screen.getByRole('option', { name: '0 min' }))
+    for (const name of ['Priest', 'Holy Paladin', 'Mage']) {
+      await user.click(screen.getByRole('combobox', { name: 'Add limit' }))
+      await user.click(screen.getByRole('option', { name }))
+    }
+    await user.clear(screen.getByLabelText('Priest limit'))
+    await user.type(screen.getByLabelText('Priest limit'), '2')
+    await user.click(screen.getByRole('button', { name: 'Remove Mage limit' }))
+    await user.click(screen.getByRole('button', { name: 'Create' }))
+    await waitFor(() => expect(calls.some(c => c.method === 'POST')).toBe(true))
+    expect(calls.find(c => c.method === 'POST')!.body?.data).toEqual({ limits: { Priest: 2, 'Paladin/Holy': 1 } })
   })
 })
 
@@ -337,7 +424,8 @@ describe('Events (leadership)', () => {
     expect(screen.getByRole('group', { name: 'No role' })).toHaveTextContent('0/2 SR')
     expect(screen.getByRole('group', { name: 'Not coming' })).toHaveTextContent('Gone')
     expect(screen.queryByRole('group', { name: 'Tank' })).not.toBeInTheDocument()
-    expect(screen.getByText('People (2 coming)')).toBeInTheDocument()
+    expect(screen.getByText('People (2 coming, 2 to accept)')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Accept all 2' })).toBeInTheDocument()
 
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'Edit note for Thrall' }))
@@ -355,7 +443,7 @@ describe('Events (leadership)', () => {
     await user.click(screen.getByRole('combobox', { name: 'Add person' }))
     await user.click(screen.getByRole('option', { name: 'Jaina (Pat)' }))
     expect(await screen.findByRole('combobox', { name: 'Attendance Jaina' })).toBeInTheDocument()
-    expect(calls.find(c => c.url.endsWith('/attendance') && c.method === 'PUT')!.body).toEqual({ entries: [{ character_id: 'c2', status: 'signed' }] })
+    expect(calls.find(c => c.url.endsWith('/attendance') && c.method === 'PUT')!.body).toEqual({ entries: [{ character_id: 'c2', status: 'accepted' }] })
 
     await user.click(screen.getByRole('combobox', { name: 'Attendance Jaina' }))
     await user.click(screen.getByRole('option', { name: 'present' }))

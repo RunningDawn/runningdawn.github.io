@@ -8,7 +8,7 @@ import {
 } from './api'
 import { useWowfAccess } from './access'
 import { formatWhen } from './eventTime'
-import { CancelledBadge, DropRow, ItemOptionLabel, KindBadge, LootTable, ReserveGroups, Spinner, StyleBadge } from './eventUi'
+import { CancelledBadge, CompositionLine, DropRow, ItemOptionLabel, KindBadge, LootTable, ReserveGroups, Spinner, StyleBadge } from './eventUi'
 import { CLASS_COLORS, eventStyle } from './roster'
 import { SignupCard } from './SignupCard'
 
@@ -67,13 +67,14 @@ function Detail({ eventId }: { eventId: string }) {
   const open = !event.locked && !started && event.reserve_limit > 0
   const myIds = new Set(characters.map(c => c.id))
   const mine = event.attendance.find(a => a.character.id === charId)
-  const signed = !!mine && mine.status !== 'withdrawn'
+  const waiting = mine?.status === 'waitlist'
+  const signed = !!mine && mine.status !== 'withdrawn' && !waiting
   // Mirrors the server: once leadership marks attendance, reserves are theirs to change.
   const statusOf = (cid: string) => event.attendance.find(a => a.character.id === cid)?.status
-  const recorded = signed && mine!.status !== 'signed'
+  const recorded = signed && !['signed', 'accepted'].includes(mine!.status)
   const used = (cid: string) => event.reserves.filter(r => r.character.id === cid).length
   const removeAction = (r: ApiReserve) => (
-    myIds.has(r.character.id) && r.character.user_id === userId && open && statusOf(r.character.id) === 'signed' && r.outcome === 'reserved'
+    myIds.has(r.character.id) && r.character.user_id === userId && open && ['signed', 'accepted'].includes(statusOf(r.character.id) ?? '') && r.outcome === 'reserved'
       ? <ConfirmButton label="Remove" ariaLabel={`Remove reserve ${r.character.name} ${r.item.name}`} confirmPrompt="Remove?" onConfirm={() => run(() => deleteReserve(r.id), 'Removing the reserve')} className="text-xs text-[#4b5563] hover:text-red-400" />
       : null
   )
@@ -93,6 +94,7 @@ function Detail({ eventId }: { eventId: string }) {
           {formatWhen(event.starts_at)} &middot; {event.ruleset}{event.raid && <> &middot; {event.raid.name}</>} &middot; {event.reserve_limit} reserve{event.reserve_limit === 1 ? '' : 's'} per character
         </p>
         {event.notes && <p className="text-sm text-[#6b7280] whitespace-pre-wrap">{event.notes}</p>}
+        <CompositionLine data={event.data} attendance={event.attendance} />
       </div>
 
       {error && <p className="text-sm text-red-400">{error}</p>}
@@ -114,7 +116,7 @@ function Detail({ eventId }: { eventId: string }) {
       <section className="space-y-3">
         <h3 className="forge-label">Your reserves</h3>
         {(!open || recorded) && characters.length > 0 && <p className="text-sm text-[#6b7280]">{event.locked ? 'Reserves are locked for this raid.' : started ? 'This raid has started; ask leadership to change reserves.' : recorded ? 'Leadership recorded your attendance; ask them to change reserves.' : 'No reserves for this raid.'}</p>}
-        {open && !recorded && characters.length > 0 && !signed && <p className="text-sm text-[#6b7280]">Sign up above to place reserves.</p>}
+        {open && !recorded && characters.length > 0 && !signed && <p className="text-sm text-[#6b7280]">{waiting ? 'You are on the waitlist; reserves open once leadership pulls you in.' : 'Sign up above to place reserves.'}</p>}
         {open && !recorded && characters.length > 0 && signed && !event.raid_id && <p className="text-sm text-[#6b7280]">This event has no raid attached, so there is no loot list.</p>}
         {open && !recorded && characters.length > 0 && signed && event.raid_id && (
           <div className="forge-card space-y-3">
@@ -167,7 +169,7 @@ function Detail({ eventId }: { eventId: string }) {
           {event.attendance.map(a => (
             <div key={a.character.id} className={`flex items-center gap-3 text-sm ${a.status === 'withdrawn' ? 'opacity-60' : ''}`}>
               <span style={{ color: CLASS_COLORS[a.character.class] ?? '#e2e4ed' }}>{a.character.name}</span>
-              <span className={`text-xs ${a.status === 'withdrawn' ? 'text-red-400' : 'text-[#6b7280]'}`}>{a.status}</span>
+              <span className={`text-xs ${a.status === 'withdrawn' ? 'text-red-400' : a.status === 'waitlist' ? 'text-amber-400' : a.status === 'accepted' ? 'text-green-400' : 'text-[#6b7280]'}`}>{a.status}</span>
               {a.note && <span className="text-xs text-[#4b5563] truncate" title={a.note}>{a.note}</span>}
             </div>
           ))}

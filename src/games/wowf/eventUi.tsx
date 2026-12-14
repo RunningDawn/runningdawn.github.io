@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { bossNames, bossOrder, imageSrc, type ApiAttendance, type ApiBoss, type ApiDrop, type ApiItem, type ApiReserve, type ItemOption } from './api'
-import { BUCKETS, BUCKET_LABELS, CLASS_COLORS, roleCounts, specIcon, type ApiCharacter, type Composition } from './roster'
+import { CLASS_COLORS, capFull, eventCaps, specIcon, type ApiCharacter } from './roster'
 
 export function KindBadge({ kind }: { kind: string }) {
   const tone = kind === 'raid' ? 'text-[#c4af64] bg-[#c4af64]/10' : kind === 'pvp' ? 'text-red-300 bg-red-900/30' : 'text-[#9ca3af] bg-[#2a2d3a]'
@@ -12,17 +12,15 @@ export function StyleBadge({ style }: { style: string | null }) {
   return <span className="text-[10px] uppercase tracking-widest px-1.5 py-0.5 rounded text-sky-300 bg-sky-900/30">{style}</span>
 }
 
-// Wanted composition, with signed-up counts by main role when attendance is given.
-export function CompositionLine({ wanted, attendance }: { wanted: Composition | null; attendance?: ApiAttendance[] }) {
-  if (!wanted) return null
-  const have = attendance && roleCounts(attendance.filter(a => a.status !== 'withdrawn' && a.status !== 'denied').map(a => a.character.role))
+// Spots taken per role, class and spec cap; green once a cap is full (further sign-ups are waitlisted).
+export function CompositionLine({ data, attendance }: { data: Record<string, unknown>; attendance: ApiAttendance[] }) {
+  const caps = eventCaps(data, attendance)
+  if (caps.length === 0) return null
   return (
-    <span className="flex items-center gap-3 text-xs" title="Wanted composition">
-      {BUCKETS.map(b => {
-        const n = have?.[b]
-        const tone = n === undefined ? 'text-[#9ca3af]' : n >= wanted[b] ? 'text-green-400' : 'text-amber-400'
-        return <span key={b} className={tone}>{BUCKET_LABELS[b]} {n === undefined ? wanted[b] : `${n}/${wanted[b]}`}</span>
-      })}
+    <span className="flex items-center gap-3 flex-wrap text-xs" title="Spots taken. Sign-ups past a full one go on the waitlist.">
+      {caps.map(c => (
+        <span key={c.key} className={c.want === 0 ? 'text-[#9ca3af]' : capFull(c) ? 'text-green-400' : 'text-amber-400'}>{c.label} {c.have}/{c.want}</span>
+      ))}
     </span>
   )
 }

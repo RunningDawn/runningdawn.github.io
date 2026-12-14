@@ -4,7 +4,7 @@ import { Select, type SelectOption } from '../../components/Select'
 import { getAvailabilitySummary, getAvailabilityWindow, listRaids, type ApiBestSlot, type EventBody } from './api'
 import { BestSlots } from './BestSlots'
 import { browserTz } from './weekTime'
-import { BUCKETS, BUCKET_LABELS, EVENT_KINDS, EVENT_STYLES, MAX_RESERVE_LIMIT, RULESETS, eventComposition, eventStyle, roleCounts, roleSummary, type Composition } from './roster'
+import { BUCKETS, BUCKET_LABELS, EVENT_KINDS, EVENT_STYLES, LIMIT_KEYS, MAX_RESERVE_LIMIT, RULESETS, eventComposition, eventLimits, eventStyle, limitLabel, roleCounts, roleSummary, type Composition } from './roster'
 
 const opts = (list: readonly string[]): SelectOption[] => list.map(v => ({ value: v, label: v }))
 const KIND_OPTS = opts(EVENT_KINDS)
@@ -14,6 +14,8 @@ const HOUR_OPTS: SelectOption[] = Array.from({ length: 13 }, (_, h) => ({ value:
 const MIN_OPTS: SelectOption[] = [0, 15, 30, 45].map(m => ({ value: String(m), label: `${m} min` }))
 const MAX_MINUTES = 720
 const NONE: Composition = { tank: 0, healer: 0, dps: 0 }
+const LIMIT_OPTS: SelectOption[] = LIMIT_KEYS.map(k => ({ value: k, label: limitLabel(k) }))
+const clamp = (v: string) => Math.min(40, Math.max(0, Math.floor(Number(v)) || 0))
 
 // <input type="datetime-local"> wants local wall time without a zone.
 function toLocalInput(iso: string | null): string {
@@ -50,6 +52,7 @@ export function EventForm({ initial, preset, onSave, onClose }: Props) {
   const [notes, setNotes] = useState(initial?.notes ?? '')
   const [style, setStyle] = useState(eventStyle(initial?.data ?? {}))
   const [comp, setComp] = useState(eventComposition(initial?.data ?? {}) ?? NONE)
+  const [limits, setLimits] = useState(eventLimits(initial?.data ?? {}))
   // No default duration: leadership has to choose one.
   const [hours, setHours] = useState<number | null>(initial ? Math.floor(initial.duration_minutes / 60) : preset?.hours ?? null)
   const [mins, setMins] = useState<number | null>(initial ? initial.duration_minutes % 60 : preset ? 0 : null)
@@ -115,6 +118,8 @@ export function EventForm({ initial, preset, onSave, onClose }: Props) {
         ...initial?.data,
         style: style ?? undefined,
         composition: comp.tank + comp.healer + comp.dps > 0 ? comp : undefined,
+        // A limit left blank is dropped.
+        limits: Object.values(limits).some(n => n > 0) ? Object.fromEntries(Object.entries(limits).filter(([, n]) => n > 0)) : undefined,
       },
     })
     if (failed) setSaveError(failed)
@@ -174,10 +179,24 @@ export function EventForm({ initial, preset, onSave, onClose }: Props) {
             <div className="flex gap-2">
               {BUCKETS.map(b => (
                 <input key={b} type="number" inputMode="numeric" min={0} max={40} aria-label={`${BUCKET_LABELS[b]} wanted`} placeholder={BUCKET_LABELS[b]} title={BUCKET_LABELS[b]}
-                  value={comp[b] || ''} onChange={e => setComp(c => ({ ...c, [b]: Math.min(40, Math.max(0, Math.floor(Number(e.target.value)) || 0)) }))} className="forge-input w-20" />
+                  value={comp[b] || ''} onChange={e => setComp(c => ({ ...c, [b]: clamp(e.target.value) }))} className="forge-input w-20" />
               ))}
             </div>
           </div>
+        </div>
+        <div className="flex flex-col gap-1">
+          <span className="forge-label">Class and spec limits</span>
+          {Object.entries(limits).map(([k, n]) => (
+            <div key={k} className="flex items-center gap-2 text-sm">
+              <span className="flex-1 text-[#e2e4ed]">{limitLabel(k)}</span>
+              <input type="number" inputMode="numeric" min={1} max={40} aria-label={`${limitLabel(k)} limit`} value={n || ''}
+                onChange={e => setLimits(l => ({ ...l, [k]: clamp(e.target.value) }))} className="forge-input w-20" />
+              <button type="button" aria-label={`Remove ${limitLabel(k)} limit`} onClick={() => setLimits(l => Object.fromEntries(Object.entries(l).filter(([x]) => x !== k)))} className="text-xs text-[#6b7280] hover:text-red-400 cursor-pointer">Remove</button>
+            </div>
+          ))}
+          <Select aria-label="Add limit" placeholder="Limit a class or spec…" isSearchable options={LIMIT_OPTS.filter(o => !(o.value in limits))} value={null}
+            onChange={o => { if (o) setLimits(l => ({ ...l, [o.value]: 1 })) }} />
+          <p className="text-[10px] text-[#6b7280]">Sign-ups past a role count above or a limit here go on the waitlist until you pull them in. People you add yourself skip the check.</p>
         </div>
         {free && <p className="text-xs text-[#6b7280]">{free}</p>}
         <Field label="Notes">

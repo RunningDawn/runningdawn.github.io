@@ -184,6 +184,8 @@
   ],
   "attendanceStatuses": [
     "signed",
+    "accepted",
+    "waitlist",
     "present",
     "late",
     "absent",

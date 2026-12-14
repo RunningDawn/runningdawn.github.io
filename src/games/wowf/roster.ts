@@ -76,6 +76,34 @@ export function eventComposition(data: Record<string, unknown>): Composition | n
   return out.tank + out.healer + out.dps > 0 ? out : null
 }
 
+// Head count caps per class or class/spec, e.g. { Priest: 2, 'Paladin/Holy': 1 }.
+export function eventLimits(data: Record<string, unknown>): Record<string, number> {
+  const raw = data.limits
+  if (!raw || typeof raw !== 'object') return {}
+  return Object.fromEntries(Object.entries(raw as Record<string, unknown>).filter(([, n]) => Number.isInteger(n) && (n as number) > 0)) as Record<string, number>
+}
+export const limitLabel = (key: string) => { const [cls, spec] = key.split('/'); return spec ? `${spec} ${cls}` : cls }
+export const LIMIT_KEYS: string[] = CLASSES.flatMap(c => [c, ...CLASS_SPECS[c].map(s => `${c}/${s}`)])
+// Statuses that hold no spot against the caps (mirrors NO_SPOT on the server).
+export const holdsSpot = (status: string) => !['withdrawn', 'denied', 'waitlist'].includes(status)
+type CapChar = { class: string; role?: string | null; spec?: string | null }
+export interface Cap { key: string; label: string; want: number; have: number; fits: (c: CapChar) => boolean }
+// Every cap on the event with how many spots are taken. A role with want 0 has no cap.
+// A sign-up that fits a full cap goes on the waitlist.
+export function eventCaps(data: Record<string, unknown>, attendance: { status: string; character: CapChar }[]): Cap[] {
+  const comp = eventComposition(data)
+  const rules: Omit<Cap, 'have'>[] = [
+    ...(comp ? BUCKETS.map(b => ({ key: b, label: BUCKET_LABELS[b], want: comp[b], fits: (c: CapChar) => bucketOf(c.role) === b })) : []),
+    ...Object.entries(eventLimits(data)).map(([key, want]) => {
+      const [cls, spec] = key.split('/')
+      return { key, label: limitLabel(key), want, fits: (c: CapChar) => c.class === cls && (!spec || c.spec === spec) }
+    }),
+  ]
+  const holders = attendance.filter(a => holdsSpot(a.status)).map(a => a.character)
+  return rules.map(r => ({ ...r, have: holders.filter(r.fits).length }))
+}
+export const capFull = (c: Cap) => c.want > 0 && c.have >= c.want
+
 const RACE_CLASSES: Record<Faction, Record<string, string[]>> = meta.raceClasses
 export const FACTION_RACES: Record<Faction, string[]> = {
   Horde: Object.keys(RACE_CLASSES.Horde),

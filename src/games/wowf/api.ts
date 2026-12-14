@@ -111,7 +111,7 @@ export interface EventBody {
   notes: string | null
   locked: boolean
   cancelled: boolean
-  // Extras: `style` (eventStyles) and `composition` ({tank, healer, dps} wanted).
+  // Extras: `style` (eventStyles), `composition` ({tank, healer, dps} spots) and `limits` (spots per class or class/spec).
   data?: Record<string, unknown>
 }
 
@@ -142,6 +142,8 @@ export interface ReserveCharacter {
   class: string
   user_id: string | null
   role?: string | null
+  // Main spec; attendance rows only.
+  spec?: string | null
 }
 
 export interface ApiReserve {
@@ -384,7 +386,7 @@ export function putAvailabilitySettings(tz: string, defaultHours: number[] | nul
   })
 }
 
-export interface ApiRoleCount { total: number; tank: number; healer: number; dps: number; none: number }
+export interface ApiRoleCount { total: number; tank: number; healer: number; dps: number; none: number; waitlist?: number; accepted?: number }
 export interface ApiBestSlot extends ApiRoleCount { start: string; hours: number }
 export interface ApiSummary { slots: Record<string, ApiRoleCount>; best: ApiBestSlot[] }
 
