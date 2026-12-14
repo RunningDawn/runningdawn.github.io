@@ -91,8 +91,8 @@ export function CharacterOptionLabel({ c }: { c: ApiCharacter }) {
 }
 
 
-export function ArmoryLink({ name, ruleset }: { name: string; ruleset: string }) {
-  const url = armoryUrl(name, ruleset)
+export function ArmoryLink({ name }: { name: string }) {
+  const url = armoryUrl(name)
   if (!url) return null
   return <a href={url} target="_blank" rel="noopener noreferrer" aria-label={`${name} on the armory`} onClick={e => e.stopPropagation()} className="text-[10px] font-normal uppercase tracking-widest text-[#6b7280] hover:text-[#c4af64]">Armory ↗</a>
 }

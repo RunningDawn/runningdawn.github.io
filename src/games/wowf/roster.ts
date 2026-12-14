@@ -9,12 +9,10 @@ export type Ruleset = string
 export const FACTIONS = Object.keys(meta.raceClasses) as Faction[]
 export const RULESETS: readonly string[] = meta.rulesets
 
-// Armory realm per ruleset. A ruleset without one gets no armory link.
-const ARMORY_REALMS: Record<string, string> = { PvP: 'runesteel' }
-export function armoryUrl(name: string, ruleset: string): string | null {
-  const realm = ARMORY_REALMS[ruleset]
-  if (!realm || !name.trim()) return null
-  return `https://worldofwarcraft.blizzard.com/en-us/forever/us/armory/character/${encodeURIComponent(name.trim().toLowerCase())}-${realm}`
+// Armory page for a character. Names are two words ("Vealor Runesteel"); the armory joins them with a hyphen.
+export function armoryUrl(name: string): string | null {
+  const slug = name.trim().toLowerCase().split(' ').filter(Boolean).map(encodeURIComponent).join('-')
+  return slug ? `https://worldofwarcraft.blizzard.com/en-us/forever/us/armory/character/${slug}` : null
 }
 export const MAX_LEVEL: number = meta.maxLevel
 const NAME_PATTERN = new RegExp(meta.namePattern)

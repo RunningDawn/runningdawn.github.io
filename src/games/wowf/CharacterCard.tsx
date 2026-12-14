@@ -50,7 +50,7 @@ export function CharacterCard({
             <span className="text-base font-semibold truncate" style={{ color }}>{char.name}</span>
             <RoleBadge role={char.role} />
             <span className="text-xs text-[#6b7280]">{char.faction} {sep} {char.ruleset}</span>
-            <ArmoryLink name={char.name} ruleset={char.ruleset} />
+            <ArmoryLink name={char.name} />
           </div>
           <p className="text-sm text-[#9ca3af] flex items-center gap-1.5 flex-wrap leading-5">
             <span>{char.level} {char.race || '?'} {char.class || '?'}</span>

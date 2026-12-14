@@ -100,10 +100,9 @@ describe('validName', () => {
 })
 
 describe('armoryUrl', () => {
-  it('builds the armory link, or none without a known realm', async () => {
+  it('builds the armory link from the two-word name', async () => {
     const { armoryUrl } = await import('./roster')
-    expect(armoryUrl(' Vealor ', 'PvP')).toBe('https://worldofwarcraft.blizzard.com/en-us/forever/us/armory/character/vealor-runesteel')
-    expect(armoryUrl('Vealor', 'RP')).toBeNull()
-    expect(armoryUrl('', 'PvP')).toBeNull()
+    expect(armoryUrl(' Vealor  Runesteel ')).toBe('https://worldofwarcraft.blizzard.com/en-us/forever/us/armory/character/vealor-runesteel')
+    expect(armoryUrl(' ')).toBeNull()
   })
 })

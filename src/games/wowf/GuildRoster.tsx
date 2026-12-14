@@ -195,7 +195,7 @@ function Table() {
     { key: 'name', label: 'Character', sortKey: r => r.name.toLowerCase(), render: r => (
       <span className="font-medium" style={{ color: CLASS_COLORS[r.class] ?? '#e2e4ed' }}>
         {r.name}{r.main && <span className="ml-1.5 text-[10px] uppercase tracking-widest text-[#c4af64]">main</span>}{r.archived && <span className="ml-1.5 text-[10px] uppercase tracking-widest text-[#6b7280]">archived</span>}
-        <span className="ml-2"><ArmoryLink name={r.name} ruleset={r.ruleset} /></span>
+        <span className="ml-2"><ArmoryLink name={r.name} /></span>
       </span>
     ) },
     { key: 'level', label: 'Lvl', sortKey: r => r.level, render: r => <>{r.level}</>, className: 'text-right' },
