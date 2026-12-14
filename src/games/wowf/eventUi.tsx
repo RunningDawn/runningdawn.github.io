@@ -1,6 +1,6 @@
 import { useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
 import { bossNames, bossOrder, imageSrc, type ApiAttendance, type ApiBoss, type ApiDrop, type ApiItem, type ApiReserve, type ItemOption } from './api'
-import { CLASS_COLORS, capFull, eventCaps, specIcon, type ApiCharacter } from './roster'
+import { CLASS_COLORS, armoryUrl, capFull, eventCaps, specIcon, type ApiCharacter } from './roster'
 
 export function KindBadge({ kind }: { kind: string }) {
   const tone = kind === 'raid' ? 'text-[#c4af64] bg-[#c4af64]/10' : kind === 'pvp' ? 'text-red-300 bg-red-900/30' : 'text-[#9ca3af] bg-[#2a2d3a]'
@@ -110,6 +110,12 @@ export function ItemTip({ tip, className, children }: { tip?: string | null; cla
       )}
     </span>
   )
+}
+
+export function ArmoryLink({ name, ruleset }: { name: string; ruleset: string }) {
+  const url = armoryUrl(name, ruleset)
+  if (!url) return null
+  return <a href={url} target="_blank" rel="noopener noreferrer" aria-label={`${name} on the armory`} onClick={e => e.stopPropagation()} className="text-[10px] font-normal uppercase tracking-widest text-[#6b7280] hover:text-[#c4af64]">Armory ↗</a>
 }
 
 export function ItemThumb({ item }: { item: Pick<ApiItem, 'image_url' | 'name' | 'tooltip'> }) {

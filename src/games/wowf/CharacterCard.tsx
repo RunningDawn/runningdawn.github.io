@@ -2,7 +2,7 @@ import { ConfirmDialogButton } from '../../components/ConfirmDialog'
 import { GripIcon } from '../../components/Icons'
 import { CLASS_COLORS, timeAgo, type WowfCharacter } from './roster'
 import { HistoryButton } from './HistoryModal'
-import { RoleBadge, SpecIcon } from './eventUi'
+import { ArmoryLink, RoleBadge, SpecIcon } from './eventUi'
 
 interface Props {
   char: WowfCharacter
@@ -50,6 +50,7 @@ export function CharacterCard({
             <span className="text-base font-semibold truncate" style={{ color }}>{char.name}</span>
             <RoleBadge role={char.role} />
             <span className="text-xs text-[#6b7280]">{char.faction} {sep} {char.ruleset}</span>
+            <ArmoryLink name={char.name} ruleset={char.ruleset} />
           </div>
           <p className="text-sm text-[#9ca3af] flex items-center gap-1.5 flex-wrap leading-5">
             <span>{char.level} {char.race || '?'} {char.class || '?'}</span>
