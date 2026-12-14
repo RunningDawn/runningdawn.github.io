@@ -536,6 +536,26 @@ describe('Loot drops', () => {
     expect(await screen.findByText('Disenchanted')).toBeInTheDocument()
   })
 
+  it('folds the roster away and back', async () => {
+    const user = userEvent.setup()
+    detail.attendance = [{ character: thrall, status: 'present', note: null }]
+    renderAt('/wow-forever/events/e1', true)
+    const toggle = await screen.findByRole('button', { name: 'People (1 coming)' })
+    expect(screen.getByRole('button', { name: 'Save attendance' })).toBeVisible()
+    await user.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('button', { name: 'Save attendance' })).not.toBeInTheDocument()
+    // Remembered in this browser: still folded after a reload.
+    expect(localStorage.getItem('wowf_event_people_collapsed')).toBe('1')
+    cleanup()
+    renderAt('/wow-forever/events/e1', true)
+    const again = await screen.findByRole('button', { name: 'People (1 coming)' })
+    expect(again).toHaveAttribute('aria-expanded', 'false')
+    await user.click(again)
+    expect(screen.getByRole('button', { name: 'Save attendance' })).toBeInTheDocument()
+    expect(localStorage.getItem('wowf_event_people_collapsed')).toBe('0')
+  })
+
   it('shows who reserved the item and can give it to a PUG', async () => {
     const user = userEvent.setup()
     detail.reserves = [reserve('r1', thrall, 10)]

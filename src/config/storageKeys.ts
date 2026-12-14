@@ -5,4 +5,7 @@ export const STORAGE_KEYS = {
   // Guild roster checkbox filters; a browser preference, kept across sign-outs.
   wowfGuildMainsOnly: 'wowf_guild_mains_only',
   wowfGuildMaxOnly: 'wowf_guild_max_only',
+  // Event manage page: sections folded away ('1'); a browser preference.
+  wowfEventPeopleCollapsed: 'wowf_event_people_collapsed',
+  wowfEventCorrectionsCollapsed: 'wowf_event_corrections_collapsed',
 } as const

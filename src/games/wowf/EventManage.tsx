@@ -9,6 +9,9 @@ import {
   type ApiEventDetail, type ApiRaid, type EventBody, type ReserveCharacter,
 } from './api'
 import { useWowfAccess } from './access'
+import { STORAGE_KEYS } from '../../config/storageKeys'
+import { CollapseHeading } from './Collapse'
+import { useCollapse } from './useCollapse'
 import { DropRecorder } from './DropRecorder'
 import { EventForm } from './EventForm'
 import { fmtDuration, formatWhen } from './eventTime'
@@ -28,6 +31,7 @@ function bodyOf(e: ApiEventDetail): EventBody {
 
 // Manual corrections to a character's SR+ bonus on one of this event's reserves.
 function Adjustments({ event, reload }: { event: ApiEventDetail; reload: () => Promise<void> }) {
+  const [open, toggle] = useCollapse(STORAGE_KEYS.wowfEventCorrectionsCollapsed)
   const [reserveId, setReserveId] = useState<string | null>(null)
   const [amount, setAmount] = useState('')
   const [reason, setReason] = useState('')
@@ -55,8 +59,8 @@ function Adjustments({ event, reload }: { event: ApiEventDetail; reload: () => P
 
   return (
     <section className="space-y-3">
-      <h3 className="forge-label">Bonus corrections</h3>
-      <div className="forge-card space-y-3">
+      <CollapseHeading open={open} onToggle={toggle}>Bonus corrections{event.adjustments?.length ? ` (${event.adjustments.length})` : ''}</CollapseHeading>
+      <div hidden={!open} className={`forge-card space-y-3 ${open ? '' : 'hidden'}`}>
         <p className="text-xs text-[#6b7280]">Add or subtract SR+ bonus for a character's reserve. It carries into later raids while the reserve streak holds.</p>
         <div className="grid grid-cols-1 md:grid-cols-[2fr_6rem_2fr_auto] gap-3 items-end">
           <label className="flex flex-col gap-1"><span className="forge-label">Reserve</span>
@@ -92,6 +96,8 @@ function Manage({ eventId }: { eventId: string }) {
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
+  // Roster folded away on raid night to keep loot near the top.
+  const [showPeople, togglePeople] = useCollapse(STORAGE_KEYS.wowfEventPeopleCollapsed)
   const [guild, setGuild] = useState<(ReserveCharacter & { ruleset: string; spec: string | null; offSpec: string | null; level: number; main: boolean; owner: string | null })[]>([])
   const [marks, setMarks] = useState<Record<string, string>>({})
   const [raid, setRaid] = useState<ApiRaid | null>(null)
@@ -232,7 +238,7 @@ function Manage({ eventId }: { eventId: string }) {
 
       <section className="space-y-3">
         <div className="flex items-center gap-3 flex-wrap">
-          <h3 className="forge-label">People{event.attendance.length > 0 && ` (${coming.length} coming${pending.length ? `, ${pending.length} to accept` : ''}${waitlist.length ? `, ${waitlist.length} waitlisted` : ''})`}</h3>
+          <CollapseHeading open={showPeople} onToggle={togglePeople}>People{event.attendance.length > 0 && ` (${coming.length} coming${pending.length ? `, ${pending.length} to accept` : ''}${waitlist.length ? `, ${waitlist.length} waitlisted` : ''})`}</CollapseHeading>
           {pending.length > 1 && (
             <button type="button" className="forge-btn cursor-pointer text-xs ml-auto"
               onClick={() => run(() => putAttendance(event.id, pending.map(a => ({ character_id: a.character.id, status: 'accepted' }))), 'Accepting')}>Accept all {pending.length}</button>
@@ -241,7 +247,7 @@ function Manage({ eventId }: { eventId: string }) {
             <Select aria-label="Add person" placeholder="Add person…" options={addOpts} value={null} isSearchable onChange={o => { if (o) addPerson(o.value) }} />
           </div>
         </div>
-        <div className="forge-card space-y-2">
+        <div hidden={!showPeople} className={`forge-card space-y-2 ${showPeople ? '' : 'hidden'}`}>
           {event.attendance.length === 0 && <p className="text-sm text-[#6b7280]">Nobody added yet. Add people, then mark attendance after the event.</p>}
           {groups.map(g => (
             <div key={g.label} role="group" aria-label={g.label} className="space-y-2">
