@@ -197,6 +197,7 @@ export function ReserveGroups({ reserves, renderActions }: {
 // How a drop was awarded: SR win with the winner's +X, free roll, or nobody.
 export function DropKind({ drop }: { drop: ApiDrop }) {
   if (!drop.character) return <span className="text-xs text-[#6b7280]">Disenchanted</span>
+  if (drop.character.pug) return <span className="text-xs text-sky-300">PUG</span>
   if (drop.sr) return <span className="text-xs text-green-400">SR +{drop.plus}</span>
   if (drop.item.hard_reserved) return <span className="text-xs text-[#c4af64]">Guild hard reserve</span>
   return <span className="text-xs text-[#9ca3af]">Free roll</span>

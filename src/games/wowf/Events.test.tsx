@@ -138,7 +138,7 @@ beforeEach(() => {
     if (path.endsWith('/events/e1/drops')) {
       const winner = detail.reserves.find(r => r.item.id === body.item_id && r.character.id === body.character_id)
       for (const r of detail.reserves) if (r.item.id === body.item_id && body.character_id) r.outcome = r.character.id === body.character_id ? 'won' : 'lost'
-      const who = body.character_id ? detail.attendance.find(a => a.character.id === body.character_id)?.character ?? winner?.character ?? null : null
+      const who = body.character_id ? detail.attendance.find(a => a.character.id === body.character_id)?.character ?? winner?.character ?? null : body.pug_name ? { id: null as unknown as string, name: body.pug_name, class: '', user_id: null, pug: true } : null
       const d: ApiDrop = { id: `d${detail.drops.length + 1}`, event: { id: 'e1', name: raid.name, starts_at: raid.starts_at }, item, boss: body.boss_id ? { id: body.boss_id, name: 'Ragnaros' } : null, character: who, sr: !!winner, plus: winner?.plus ?? 0, created_at: null }
       detail.drops.push(d)
       return Promise.resolve(ok(d))
@@ -493,10 +493,8 @@ describe('Loot drops', () => {
   const jaina = { id: 'c2', name: 'Jaina', class: 'Mage', user_id: 'u2' }
 
   async function pickSulfuras(user: ReturnType<typeof userEvent.setup>) {
-    await user.click(await screen.findByRole('combobox', { name: 'Boss' }))
-    await user.click(screen.getByRole('option', { name: 'Ragnaros' }))
-    await user.click(screen.getByRole('combobox', { name: 'Dropped item' }))
-    await user.click(screen.getByRole('option', { name: /Sulfuras/ }))
+    await user.click(within(await screen.findByRole('group', { name: 'Boss' })).getByRole('button', { name: /Ragnaros/ }))
+    await user.click(within(screen.getByRole('group', { name: 'Dropped item' })).getByRole('button', { name: 'Sulfuras' }))
   }
 
   it('records an SR win for the top reserver and removes it again', async () => {
@@ -538,6 +536,25 @@ describe('Loot drops', () => {
     expect(await screen.findByText('Disenchanted')).toBeInTheDocument()
   })
 
+  it('shows who reserved the item and can give it to a PUG', async () => {
+    const user = userEvent.setup()
+    detail.reserves = [reserve('r1', thrall, 10)]
+    detail.attendance = [{ character: thrall, status: 'present', note: null }]
+    renderAt('/wow-forever/events/e1', true)
+    await pickSulfuras(user)
+    expect(screen.getByText('1 SR')).toBeInTheDocument()
+    expect(screen.getByText('Soft reserved by')).toBeInTheDocument()
+    await user.type(screen.getByLabelText('PUG name'), 'Leeroy')
+    await user.click(screen.getByRole('button', { name: 'Give to PUG' }))
+    const post = await waitFor(() => calls.find(c => c.method === 'POST' && c.url.endsWith('/events/e1/drops'))!)
+    expect(post.body).toEqual({ item_id: 'i1', character_id: null, boss_id: 'b1', pug_name: 'Leeroy' })
+    expect(await screen.findByText('Leeroy')).toBeInTheDocument()
+    expect(screen.getByText('PUG')).toBeInTheDocument()
+    // The item closes after recording; the boss stays picked for the next drop.
+    expect(screen.queryByText('Soft reserved by')).not.toBeInTheDocument()
+    expect(screen.getByText('dropped')).toBeInTheDocument()
+  })
+
   it('shows drops to members on the event and in the history page', async () => {
     const user = userEvent.setup()
     detail.drops = [{ id: 'd1', event: { id: 'e1', name: 'MC night', starts_at: raid.starts_at }, item, boss: { id: 'b1', name: 'Ragnaros' }, character: jaina, sr: true, plus: 20, created_at: null },
@@ -545,7 +562,7 @@ describe('Loot drops', () => {
     renderAt('/wow-forever/loot/e1', false)
     expect(await screen.findByText('SR +20')).toBeInTheDocument()
     expect(screen.getByText('Guild hard reserve')).toBeInTheDocument()
-    expect(screen.queryByRole('combobox', { name: 'Boss' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Boss' })).not.toBeInTheDocument()
 
     renderAt('/wow-forever/loot-history', false)
     expect(await screen.findByText('2 drops')).toBeInTheDocument()

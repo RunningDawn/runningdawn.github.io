@@ -4,14 +4,15 @@ import { ConfirmButton } from '../../components/ConfirmButton'
 import { ConfirmDialogButton } from '../../components/ConfirmDialog'
 import { Select, type SelectOption } from '../../components/Select'
 import {
-  bossOrder, createAdjustment, deleteAdjustment, deleteDrop, deleteEvent, deleteReserve, getEvent, getGuildRoster, listRaids, putAttendance,
-  recordDrop, removeAttendance, setReserveOutcome, updateEvent,
-  type ApiEventDetail, type ApiRaid, type EventBody, type ItemOption, type ReserveCharacter,
+  bossOrder, createAdjustment, deleteAdjustment, deleteEvent, deleteReserve, getEvent, getGuildRoster, listRaids, putAttendance,
+  removeAttendance, setReserveOutcome, updateEvent,
+  type ApiEventDetail, type ApiRaid, type EventBody, type ReserveCharacter,
 } from './api'
 import { useWowfAccess } from './access'
+import { DropRecorder } from './DropRecorder'
 import { EventForm } from './EventForm'
 import { fmtDuration, formatWhen } from './eventTime'
-import { CancelledBadge, CompositionLine, DropRow, ItemOptionLabel, KindBadge, OutcomeTag, ReserveGroups, SpecIcon, Spinner, StyleBadge } from './eventUi'
+import { CancelledBadge, CompositionLine, KindBadge, ReserveGroups, SpecIcon, Spinner, StyleBadge } from './eventUi'
 import { ATTENDANCE_STATUSES, CLASS_COLORS, MAX_LEVEL, RESERVE_OUTCOMES, ROLES, eventStyle } from './roster'
 
 const opt = (v: string): SelectOption => ({ value: v, label: v })
@@ -94,9 +95,6 @@ function Manage({ eventId }: { eventId: string }) {
   const [guild, setGuild] = useState<(ReserveCharacter & { ruleset: string; spec: string | null; offSpec: string | null; level: number; main: boolean; owner: string | null })[]>([])
   const [marks, setMarks] = useState<Record<string, string>>({})
   const [raid, setRaid] = useState<ApiRaid | null>(null)
-  const [bossId, setBossId] = useState<string | null>(null)
-  const [itemId, setItemId] = useState<string | null>(null)
-  const [winnerId, setWinnerId] = useState<string | null>(null)
   // The one note being edited: character id + draft text.
   const [noting, setNoting] = useState<{ id: string; text: string } | null>(null)
 
@@ -143,9 +141,6 @@ function Manage({ eventId }: { eventId: string }) {
     return guild.filter(c => !chars.has(c.id) && !(c.user_id && members.has(c.user_id)) && c.ruleset === event?.ruleset).map(c => ({ value: c.id, label: c.name }))
   }, [guild, event])
   const bosses = useMemo(() => bossOrder(raid?.bosses ?? []).filter(b => b.items.length > 0), [raid])
-  const bossOpts = useMemo<SelectOption[]>(() => bosses.map(b => ({ value: b.id, label: b.name })), [bosses])
-  const itemOpts = useMemo<ItemOption[]>(() => (bosses.find(b => b.id === bossId)?.items ?? []).map(i => ({ value: i.id, label: i.name, classes: i.recommended_classes, image_url: i.image_url, bossNames: [], hardReserved: i.hard_reserved })), [bosses, bossId])
-  const winnerOpts = useMemo<SelectOption[]>(() => (event?.attendance ?? []).filter(a => a.status !== 'withdrawn').map(a => ({ value: a.character.id, label: a.character.name })), [event])
 
   if (error && !event) return <p className="text-sm text-red-400">{error}</p>
   if (!event) return <Spinner />
@@ -172,12 +167,6 @@ function Manage({ eventId }: { eventId: string }) {
 
   function addPerson(characterId: string) {
     run(() => putAttendance(event!.id, [{ character_id: characterId, status: 'accepted' }]), 'Adding the person')
-  }
-
-  function award(characterId: string | null) {
-    run(() => recordDrop(event!.id, itemId!, characterId, bossId ?? undefined), 'Recording the drop')
-    setItemId(null)
-    setWinnerId(null)
   }
 
   // Sends the saved status back unchanged, so unsaved attendance marks stay unsaved.
@@ -324,54 +313,7 @@ function Manage({ eventId }: { eventId: string }) {
       {event.kind === 'raid' && (
         <section className="space-y-3">
           <h3 className="forge-label">Loot drops</h3>
-          <div className="forge-card space-y-3">
-            {bosses.length === 0 && <p className="text-sm text-[#6b7280]">No loot entered for this raid yet.</p>}
-            {bosses.length > 0 && (
-              <div className="grid grid-cols-1 md:grid-cols-[1fr_2fr] gap-3">
-                <label className="flex flex-col gap-1"><span className="forge-label">Boss</span>
-                  <Select aria-label="Boss" options={bossOpts} placeholder="Boss" value={bossOpts.find(o => o.value === bossId) ?? null} onChange={o => { setBossId(o?.value ?? null); setItemId(null) }} />
-                </label>
-                <label className="flex flex-col gap-1"><span className="forge-label">Dropped</span>
-                  <Select<false> aria-label="Dropped item" options={itemOpts as unknown as SelectOption[]} placeholder={bossId ? 'Item' : 'Pick a boss first'} isSearchable isDisabled={!bossId}
-                    value={itemOpts.find(o => o.value === itemId) ?? null} onChange={o => { setItemId(o?.value ?? null); setWinnerId(null) }}
-                    formatOptionLabel={o => <ItemOptionLabel option={o as ItemOption} />} />
-                </label>
-              </div>
-            )}
-            {itemId && (() => {
-              const reservers = event.reserves.filter(r => r.item.id === itemId).sort((a, b) => b.plus - a.plus)
-              return (
-                <div className="space-y-2 border-t border-[#2a2d3a] pt-3">
-                  {reservers.length > 0
-                    ? reservers.map(r => (
-                      <div key={r.id} className="flex items-center gap-3 text-sm">
-                        <span style={{ color: CLASS_COLORS[r.character.class] ?? '#e2e4ed' }}>{r.character.name}</span>
-                        <span className="text-xs text-[#c4af64]">+{r.plus}</span>
-                        {r.outcome !== 'reserved' && <OutcomeTag outcome={r.outcome} />}
-                        <button type="button" onClick={() => award(r.character.id)} aria-label={`Won ${r.character.name}`} className="ml-auto forge-btn-active cursor-pointer text-xs">Won</button>
-                      </div>
-                    ))
-                    : (
-                      <div className="flex items-end gap-3 flex-wrap">
-                        <p className="text-xs text-[#6b7280] pb-2">{itemOpts.find(o => o.value === itemId)?.hardReserved ? 'Guild hard reserve: give it to a character.' : 'Free roll: nobody reserved this.'}</p>
-                        <div className="w-56"><Select aria-label="Winner" options={winnerOpts} placeholder="Winner" isSearchable value={winnerOpts.find(o => o.value === winnerId) ?? null} onChange={o => setWinnerId(o?.value ?? null)} /></div>
-                        <button type="button" disabled={!winnerId} onClick={() => award(winnerId)} className="forge-btn-active cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">Record</button>
-                      </div>
-                    )}
-                  <button type="button" onClick={() => award(null)} className="text-xs text-[#6b7280] hover:text-[#e2e4ed] cursor-pointer">Nobody / disenchanted</button>
-                </div>
-              )
-            })()}
-            {event.drops.length > 0 && (
-              <div className="space-y-2 border-t border-[#2a2d3a] pt-3">
-                {event.drops.map(d => (
-                  <DropRow key={d.id} drop={d}>
-                    <ConfirmButton label="Remove" ariaLabel={`Remove drop ${d.item.name}`} confirmPrompt="Remove?" onConfirm={() => run(() => deleteDrop(d.id), 'Removing the drop')} className="ml-auto text-xs text-[#4b5563] hover:text-red-400" />
-                  </DropRow>
-                ))}
-              </div>
-            )}
-          </div>
+          <DropRecorder event={event} bosses={bosses} run={run} />
         </section>
       )}
 

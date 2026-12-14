@@ -148,6 +148,8 @@ export interface ReserveCharacter {
   role?: string | null
   // Main spec; attendance rows only.
   spec?: string | null
+  // Drop winners only: someone outside the roster.
+  pug?: boolean
 }
 
 export interface ApiReserve {
@@ -294,9 +296,9 @@ export function listAllReserves(filters: ReserveFilters = {}) {
 
 // Log an item that dropped; characterId null = nobody took it (disenchanted).
 // bossId is needed only when several bosses of the raid drop the item.
-export function recordDrop(eventId: string, itemId: string, characterId: string | null, bossId?: string) {
+export function recordDrop(eventId: string, itemId: string, characterId: string | null, bossId?: string, pugName?: string) {
   return forgeFetch<ApiDrop>(`${BASE}/events/${eventId}/drops`, {
-    method: 'POST', body: JSON.stringify({ item_id: itemId, character_id: characterId, ...(bossId ? { boss_id: bossId } : {}) }),
+    method: 'POST', body: JSON.stringify({ item_id: itemId, character_id: characterId, ...(bossId ? { boss_id: bossId } : {}), ...(pugName ? { pug_name: pugName } : {}) }),
   })
 }
 
