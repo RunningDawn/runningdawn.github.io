@@ -8,8 +8,8 @@ import {
 } from './api'
 import { useWowfAccess } from './access'
 import { formatWhen } from './eventTime'
-import { CancelledBadge, CompositionLine, DropRow, ItemOptionLabel, KindBadge, LootTable, ReserveGroups, Spinner, StyleBadge } from './eventUi'
-import { CLASS_COLORS, eventStyle } from './roster'
+import { CancelledBadge, CharacterName, CompositionLine, DropRow, ItemOptionLabel, KindBadge, LootTable, ReserveGroups, Spinner, StyleBadge } from './eventUi'
+import { eventStyle } from './roster'
 import { SignupCard } from './SignupCard'
 
 // Member view of one raid: sign up, own reserves in, everyone's reserves and attendance read-only.
@@ -168,7 +168,7 @@ function Detail({ eventId }: { eventId: string }) {
           {event.attendance.length === 0 && <p className="text-sm text-[#6b7280]">Nobody signed up yet.</p>}
           {event.attendance.map(a => (
             <div key={a.character.id} className={`flex items-center gap-3 text-sm ${a.status === 'withdrawn' ? 'opacity-60' : ''}`}>
-              <span style={{ color: CLASS_COLORS[a.character.class] ?? '#e2e4ed' }}>{a.character.name}</span>
+              <CharacterName character={a.character} />
               <span className={`text-xs ${a.status === 'withdrawn' ? 'text-red-400' : a.status === 'waitlist' ? 'text-amber-400' : a.status === 'accepted' ? 'text-green-400' : 'text-[#6b7280]'}`}>{a.status}</span>
               {a.note && <span className="text-xs text-[#4b5563] truncate" title={a.note}>{a.note}</span>}
             </div>

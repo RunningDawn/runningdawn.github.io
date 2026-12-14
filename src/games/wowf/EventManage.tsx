@@ -15,8 +15,8 @@ import { useCollapse } from './useCollapse'
 import { DropRecorder } from './DropRecorder'
 import { EventForm } from './EventForm'
 import { fmtDuration, formatWhen } from './eventTime'
-import { CancelledBadge, CompositionLine, KindBadge, ReserveGroups, SpecIcon, Spinner, StyleBadge } from './eventUi'
-import { ATTENDANCE_STATUSES, CLASS_COLORS, MAX_LEVEL, RESERVE_OUTCOMES, ROLES, eventStyle } from './roster'
+import { CancelledBadge, CharacterName, CompositionLine, KindBadge, ReserveGroups, SpecIcon, Spinner, StyleBadge } from './eventUi'
+import { ATTENDANCE_STATUSES, MAX_LEVEL, RESERVE_OUTCOMES, ROLES, eventStyle } from './roster'
 
 const opt = (v: string): SelectOption => ({ value: v, label: v })
 const OUTCOME_OPTS = RESERVE_OUTCOMES.map(opt)
@@ -77,7 +77,7 @@ function Adjustments({ event, reload }: { event: ApiEventDetail; reload: () => P
         {error && <p className="text-sm text-red-400">{error}</p>}
         {(event.adjustments ?? []).map(a => (
           <div key={a.id} className="flex items-center gap-3 text-sm border-t border-[#2a2d3a] pt-2">
-            <span style={{ color: CLASS_COLORS[a.character.class] ?? '#e2e4ed' }}>{a.character.name}</span>
+            <CharacterName character={a.character} />
             <span className="text-[#9ca3af]">{a.item.name}</span>
             <span className={`text-xs ${a.amount > 0 ? 'text-green-400' : 'text-red-400'}`}>{a.amount > 0 ? '+' : ''}{a.amount}</span>
             <span className="text-xs text-[#6b7280] truncate">{a.reason}</span>
@@ -262,7 +262,7 @@ function Manage({ eventId }: { eventId: string }) {
                     <span className="w-6 shrink-0 text-xs text-[#6b7280] text-right" title="Sign-up order">{place.has(a.character.id) ? `#${place.get(a.character.id)}` : ''}</span>
                     <span className="w-5 shrink-0">{c?.spec && <SpecIcon cls={a.character.class} spec={c.spec} />}</span>
                     <span className="flex-1 min-w-0 truncate">
-                      <span style={{ color: CLASS_COLORS[a.character.class] ?? '#e2e4ed' }}>{a.character.name}</span>
+                      <CharacterName character={a.character} />
                       <span className="ml-2 text-xs text-[#9ca3af]">{c?.spec ? `${c.spec} ` : ''}{a.character.class}{c?.offSpec ? ` (off: ${c.offSpec})` : ''}</span>
                       {c && <span className={`ml-2 text-xs ${c.level < MAX_LEVEL ? 'text-amber-400' : 'text-[#6b7280]'}`}>Lv {c.level}</span>}
                       {c && !c.main && c.user_id && <span className="ml-2 text-[10px] uppercase tracking-widest text-[#9ca3af]">alt</span>}

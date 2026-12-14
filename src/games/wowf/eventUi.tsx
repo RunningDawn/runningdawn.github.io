@@ -91,6 +91,14 @@ export function CharacterOptionLabel({ c }: { c: ApiCharacter }) {
 }
 
 
+// A character's name in its class colour; click to inspect it on the armory (new tab).
+export function CharacterName({ character }: { character: { name: string; class: string } }) {
+  const color = CLASS_COLORS[character.class] ?? '#e2e4ed'
+  const url = armoryUrl(character.name)
+  if (!url) return <span style={{ color }}>{character.name}</span>
+  return <a href={url} target="_blank" rel="noopener noreferrer" title="Open on the armory" onClick={e => e.stopPropagation()} style={{ color }} className="hover:underline">{character.name}</a>
+}
+
 export function ArmoryLink({ name }: { name: string }) {
   const url = armoryUrl(name)
   if (!url) return null
@@ -138,7 +146,7 @@ export function LootTable({ bosses, reserves, renderActions }: {
                       <div className="flex flex-wrap gap-x-4 gap-y-1">
                         {rs.map(r => (
                           <span key={r.id} className="flex items-center gap-1.5 text-sm">
-                            <span style={{ color: CLASS_COLORS[r.character.class] ?? '#e2e4ed' }}>{r.character.name}</span>
+                            <CharacterName character={r.character} />
                             <span className="text-xs text-[#c4af64]">+{r.plus}</span>
                             {r.outcome !== 'reserved' && <OutcomeTag outcome={r.outcome} />}
                             {renderActions?.(r)}
@@ -182,7 +190,7 @@ export function ReserveGroups({ reserves, renderActions }: {
             </div>
             {group.map(r => (
               <div key={r.id} className="flex items-center gap-3 text-sm pl-10">
-                <span style={{ color: CLASS_COLORS[r.character.class] ?? '#e2e4ed' }}>{r.character.name}</span>
+                <CharacterName character={r.character} />
                 <span className="text-xs text-[#c4af64]">+{r.plus}</span>
                 {renderActions ? renderActions(r) : <OutcomeTag outcome={r.outcome} />}
               </div>

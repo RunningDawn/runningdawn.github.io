@@ -2,9 +2,8 @@ import { useMemo, useState } from 'react'
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { Select, type SelectOption } from '../../components/Select'
 import { deleteDrop, recordDrop, type ApiBoss, type ApiEventDetail } from './api'
-import { ClassBadges, DropRow, HardReserveBadge, ItemThumb, OutcomeTag } from './eventUi'
+import { CharacterName, ClassBadges, DropRow, HardReserveBadge, ItemThumb, OutcomeTag } from './eventUi'
 import { ItemTooltip } from './ItemTooltip'
-import { CLASS_COLORS } from './roster'
 
 interface Props {
   event: ApiEventDetail
@@ -78,7 +77,7 @@ export function DropRecorder({ event, bosses, run }: Props) {
                 <p className="forge-label">Soft reserved by</p>
                 {reservers.map(r => (
                   <div key={r.id} className="flex items-center gap-3 text-sm">
-                    <span style={{ color: CLASS_COLORS[r.character.class] ?? '#e2e4ed' }}>{r.character.name}</span>
+                    <CharacterName character={r.character} />
                     <span className="text-xs text-[#c4af64]">+{r.plus}</span>
                     {r.outcome !== 'reserved' && <OutcomeTag outcome={r.outcome} />}
                     <button type="button" onClick={() => award(r.character.id)} aria-label={`Won ${r.character.name}`} className="ml-auto forge-btn-active cursor-pointer text-xs">Won</button>
