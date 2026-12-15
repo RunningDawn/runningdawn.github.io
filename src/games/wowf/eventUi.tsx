@@ -68,6 +68,22 @@ export function SpecIcon({ cls, spec, size = 20, className = '' }: { cls: string
   return <img src={src} alt={spec} title={`${spec} ${cls}`} width={size} height={size} loading="lazy" className={`rounded border border-[#2a2d3a] shrink-0 ${className}`} style={{ width: size, height: size }} />
 }
 
+/** Pick one of a character's specs. */
+export function SpecPills({ label, specs, value, onPick, text = s => s, className = '' }: {
+  label: string; specs: string[]; value: string; onPick: (spec: string) => void; text?: (spec: string) => string; className?: string
+}) {
+  return (
+    <div className={`flex flex-col gap-1 ${className}`} role="radiogroup" aria-label={label}><span className="forge-label">{label}</span>
+      <div className="flex gap-2 flex-wrap">
+        {specs.map(s => (
+          <button key={s} type="button" role="radio" aria-checked={s === value} onClick={() => onPick(s)}
+            className={`px-3 py-1.5 rounded border text-sm cursor-pointer transition-colors ${s === value ? 'border-[#c4af64] bg-[#c4af64]/10 text-[#c4af64]' : 'border-[#2a2d3a] text-[#9ca3af] hover:text-[#e2e4ed] hover:border-[#3a4060]'}`}>{text(s)}</button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 const ROLE_TONE: Record<string, string> = {
   Tank: 'text-sky-300 bg-sky-900/30', Healer: 'text-green-300 bg-green-900/30',
   'Melee DPS': 'text-red-300 bg-red-900/30', 'Ranged DPS': 'text-violet-300 bg-violet-900/30',

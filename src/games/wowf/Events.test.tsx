@@ -242,11 +242,29 @@ describe('Loot (members)', () => {
       await user.click(await screen.findByRole('radio', { name: 'Elemental (Ranged DPS)' }))
       await user.click(screen.getByRole('button', { name: 'Sign up' }))
       await waitFor(() => expect(calls.find(c => c.url.endsWith('/events/e1/signup'))?.body).toEqual({ character_id: 'c1', note: null, spec: 'Elemental' }))
-      expect(await screen.findByText('Elemental (Ranged DPS)')).toBeInTheDocument()
-      await user.click(screen.getByRole('button', { name: 'Switch to Restoration (Healer)' }))
+      expect(await screen.findByText(/^Switching is a new request/)).toBeInTheDocument()
+      expect(screen.getByRole('radio', { name: 'Elemental (Ranged DPS)' })).toBeChecked()
+      await user.click(screen.getByRole('radio', { name: 'Restoration (Healer)' }))
       expect(await screen.findByText('Switched to Restoration (Healer). Leadership will accept you again.')).toBeInTheDocument()
       const posts = calls.filter(c => c.url.endsWith('/events/e1/signup'))
       expect(posts[posts.length - 1].body).toEqual({ character_id: 'c1', note: null, spec: 'Restoration' })
+    } finally { mine.main_spec = null; mine.off_spec = null }
+  })
+
+  it('keeps a preset list per spec', async () => {
+    const user = userEvent.setup()
+    mine.main_spec = 'Restoration'
+    mine.off_spec = 'Elemental'
+    try {
+      renderAt('/wow-forever/loot', false)
+      expect(await screen.findByRole('radio', { name: 'Restoration' })).toBeChecked()
+      await user.click(screen.getByRole('radio', { name: 'Elemental' }))
+      await waitFor(() => expect(calls.some(c => c.url.endsWith('/characters/c1/reserves?spec=Elemental'))).toBe(true))
+      await user.click(screen.getByRole('combobox', { name: 'Reserves MC' }))
+      await user.click(await screen.findByRole('option', { name: /Sulfuras/ }))
+      await user.click(screen.getByRole('button', { name: 'Save reserves' }))
+      expect(await screen.findByText('Reserves saved.')).toBeInTheDocument()
+      expect(calls.find(c => c.method === 'PUT' && c.url.endsWith('/characters/c1/reserves'))!.body).toEqual({ item_ids: ['i1'], spec: 'Elemental' })
     } finally { mine.main_spec = null; mine.off_spec = null }
   })
 
@@ -483,6 +501,15 @@ describe('Events (leadership)', () => {
     await waitFor(() => expect(calls.find(c => c.url.endsWith('/attendance') && c.method === 'PUT')?.body)
       .toEqual({ entries: [{ character_id: 'c1', status: 'signed', note: 'Bring FR gear' }] }))
     guild[0].characters[0].main_spec = null
+  })
+
+  it('lets leadership change the spec someone comes as', async () => {
+    detail.attendance = [{ character: { id: 'c1', name: 'Thrall', class: 'Shaman', user_id: 'u1', role: 'Healer', spec: 'Restoration', specs: ['Restoration', 'Elemental'] }, status: 'accepted', note: null }]
+    renderAt('/wow-forever/events/e1', true)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Switch Thrall to Elemental' }))
+    await waitFor(() => expect(calls.find(c => c.url.endsWith('/attendance') && c.method === 'PUT')?.body)
+      .toEqual({ entries: [{ character_id: 'c1', status: 'accepted', spec: 'Elemental' }] }))
   })
 
   it('adds people, saves attendance, locks reserves', async () => {

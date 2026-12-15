@@ -2,17 +2,18 @@ import { useEffect, useMemo, useState } from 'react'
 import { Select, type SelectOption } from '../../components/Select'
 import { getPresets, itemGroups, listCharacters, listEvents, listRaids, putPresets, type ApiEvent, type ApiRaid, type ItemOption } from './api'
 import { EventList } from './EventList'
-import { ItemOptionLabel, Spinner } from './eventUi'
+import { ItemOptionLabel, SpecPills, Spinner } from './eventUi'
 import { MAX_RESERVE_LIMIT, type ApiCharacter } from './roster'
 
 // Order matters: it is the priority order.
 const same = (a: string[], b: string[]) => a.length === b.length && a.every((v, i) => v === b[i])
 
-// Standing reserves per character: picked once here, copied into each raid on sign-up.
+// Standing reserves per character and spec: picked once here, copied into each raid on sign-up.
 function Presets() {
   const [characters, setCharacters] = useState<ApiCharacter[]>([])
   const [raids, setRaids] = useState<ApiRaid[] | null>(null)
   const [charId, setCharId] = useState<string | null>(null)
+  const [spec, setSpec] = useState<string | null>(null)
   const [picked, setPicked] = useState<string[]>([])
   const [saved, setSaved] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -27,13 +28,17 @@ function Presets() {
     })
     listRaids(true).then(res => setRaids(res.status === 'ok' ? res.payload : []))
   }, [])
+  const me = characters.find(c => c.id === charId)
+  const specs = [...new Set([me?.main_spec, me?.off_spec].filter((s): s is string => !!s))]
+  // With two specs each has its own list; the main one shows first.
+  const forSpec = specs.length > 1 ? (spec && specs.includes(spec) ? spec : specs[0]) : undefined
   useEffect(() => {
     if (!charId) return
     setNotice(null)
     setPicked([])
     setSaved([])
     let live = true
-    getPresets(charId).then(res => {
+    getPresets(charId, forSpec).then(res => {
       if (!live) return
       if (res.status !== 'ok') { setError(res.message); return }
       const ids = res.payload.map(i => i.id)
@@ -41,15 +46,15 @@ function Presets() {
       setSaved(ids)
     })
     return () => { live = false }
-  }, [charId])
+  }, [charId, forSpec])
 
   const charOpts = useMemo<SelectOption[]>(() => characters.map(c => ({ value: c.id, label: c.name })), [characters])
-  const myClass = characters.find(c => c.id === charId)?.class
+  const myClass = me?.class
   const withLoot = useMemo(() => (raids ?? []).map(r => ({ raid: r, groups: itemGroups(r.bosses) })).filter(x => x.groups.length > 0), [raids])
 
   async function save() {
     setError(null)
-    const res = await putPresets(charId!, picked)
+    const res = await putPresets(charId!, picked, forSpec)
     if (res.status !== 'ok') { setError(`Saving failed: ${res.message}`); return }
     const ids = res.payload.map(i => i.id)
     setPicked(ids)
@@ -63,9 +68,10 @@ function Presets() {
     <div className="forge-card space-y-3">
       <div className="flex items-end gap-3 flex-wrap">
         <label className="flex flex-col gap-1 w-56"><span className="forge-label">Character</span>
-          <Select aria-label="Character" options={charOpts} value={charOpts.find(o => o.value === charId) ?? null} onChange={o => setCharId(o?.value ?? null)} />
+          <Select aria-label="Character" options={charOpts} value={charOpts.find(o => o.value === charId) ?? null} onChange={o => { setCharId(o?.value ?? null); setSpec(null) }} />
         </label>
-        <p className="text-xs text-[#6b7280] pb-2">Up to {MAX_RESERVE_LIMIT} per raid. Signing up for a raid copies these in; you can still change them on the raid itself. When a raid allows fewer, the top of your priority list goes in first.</p>
+        {forSpec && <SpecPills label="Spec" specs={specs} value={forSpec} onPick={setSpec} />}
+        <p className="text-xs text-[#6b7280] pb-2">Up to {MAX_RESERVE_LIMIT} per raid{forSpec ? ', with a separate list for each spec' : ''}. Signing up for a raid copies {forSpec ? 'in the list for the spec you come as' : 'these in'}; you can still change them on the raid itself. When a raid allows fewer, the top of your priority list goes in first.</p>
       </div>
       {withLoot.length === 0 && <p className="text-sm text-[#6b7280]">No loot entered yet.</p>}
       {withLoot.map(({ raid, groups }) => {

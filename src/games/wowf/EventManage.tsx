@@ -98,7 +98,7 @@ function Manage({ eventId }: { eventId: string }) {
   const [editing, setEditing] = useState(false)
   // Roster folded away on raid night to keep loot near the top.
   const [showPeople, togglePeople] = useCollapse(STORAGE_KEYS.wowfEventPeopleCollapsed)
-  const [guild, setGuild] = useState<(ReserveCharacter & { ruleset: string; spec: string | null; offSpec: string | null; level: number; main: boolean; owner: string | null })[]>([])
+  const [guild, setGuild] = useState<(ReserveCharacter & { ruleset: string; spec: string | null; level: number; main: boolean; owner: string | null })[]>([])
   const [marks, setMarks] = useState<Record<string, string>>({})
   const [raid, setRaid] = useState<ApiRaid | null>(null)
   // The one note being edited: character id + draft text.
@@ -126,7 +126,7 @@ function Manage({ eventId }: { eventId: string }) {
       if (res.status !== 'ok') return
       setGuild(res.payload.flatMap(m => m.characters.filter(c => !c.archived).map(c => ({
         id: c.id, name: `${c.name} (${m.nickname ?? m.username})`, class: c.class, user_id: c.user_id, ruleset: c.ruleset,
-        spec: c.main_spec, offSpec: c.off_spec, level: c.level, main: c.is_main, owner: c.user_id ? m.nickname ?? m.username : 'Pickup',
+        spec: c.main_spec, level: c.level, main: c.is_main, owner: c.user_id ? m.nickname ?? m.username : 'Pickup',
       }))))
     })
   }, [])
@@ -256,14 +256,22 @@ function Manage({ eventId }: { eventId: string }) {
                 const c = info.get(a.character.id)
                 const srs = srOf(a.character.id)
                 const sr = srs.length
+                // The spec they come as, and the other one leadership can move them to.
+                const cameAs = a.character.spec ?? c?.spec
+                const otherSpec = (a.character.specs ?? []).find(s => s !== a.character.spec)
                 return (
                   <div key={a.character.id} className={out(a.status) ? 'opacity-60' : ''}>
                   <div className="flex items-center gap-3 text-sm">
                     <span className="w-6 shrink-0 text-xs text-[#6b7280] text-right" title="Sign-up order">{place.has(a.character.id) ? `#${place.get(a.character.id)}` : ''}</span>
-                    <span className="w-5 shrink-0">{c?.spec && <SpecIcon cls={a.character.class} spec={c.spec} />}</span>
+                    <span className="w-5 shrink-0">{cameAs && <SpecIcon cls={a.character.class} spec={cameAs} />}</span>
                     <span className="flex-1 min-w-0 truncate">
                       <CharacterName character={a.character} />
-                      <span className="ml-2 text-xs text-[#9ca3af]">{c?.spec ? `${c.spec} ` : ''}{a.character.class}{c?.offSpec ? ` (off: ${c.offSpec})` : ''}</span>
+                      <span className="ml-2 text-xs text-[#9ca3af]">{cameAs ? `${cameAs} ` : ''}{a.character.class}</span>
+                      {otherSpec && (
+                        <button type="button" aria-label={`Switch ${a.character.name} to ${otherSpec}`} title="Change the spec they come as. Open reserves follow that spec's presets when it has any for this raid."
+                          onClick={() => run(() => putAttendance(event.id, [{ character_id: a.character.id, status: a.status, spec: otherSpec }]), 'Changing the spec')}
+                          className="ml-2 text-xs text-[#6b7280] hover:text-[#c4af64] cursor-pointer">⇄ {otherSpec}</button>
+                      )}
                       {c && <span className={`ml-2 text-xs ${c.level < MAX_LEVEL ? 'text-amber-400' : 'text-[#6b7280]'}`}>Lv {c.level}</span>}
                       {c && !c.main && c.user_id && <span className="ml-2 text-[10px] uppercase tracking-widest text-[#9ca3af]">alt</span>}
                       {c?.owner && <span className="ml-2 text-xs text-[#6b7280]">{c.owner}</span>}

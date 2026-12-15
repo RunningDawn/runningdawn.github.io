@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { signUp, withdraw, type ApiEventDetail } from './api'
+import { SpecPills } from './eventUi'
 import { MAX_LEVEL, capFull, eventCaps, roleFor } from './roster'
 
 const AREA = 'bg-[#1a1d27] border border-[#2a2d3a] text-[#e2e4ed] rounded px-3 py-1.5 text-sm w-full focus:outline-none focus:border-[#c4af64] placeholder-[#6b7280]'
@@ -36,16 +37,16 @@ export function SignupCard({ event, charId, level, cls = '', specs = [], onChang
   const closed = event.locked || started || recorded
 
   const withRole = (s: string) => (roleFor(cls, s) ? `${s} (${roleFor(cls, s)})` : s)
-  // The spec they are signed up as, and the other one they could switch to.
+  // The spec they are signed up as.
   const asSpec = mine?.character.spec ?? ''
-  const other = specs.find(s => s !== asSpec)
 
-  async function doSwitch() {
+  async function doSwitch(to: string) {
+    if (to === asSpec) return
     setError(null)
-    const res = await signUp(event.id, charId!, mine!.note ?? null, other)
+    const res = await signUp(event.id, charId!, mine!.note ?? null, to)
     if (res.status !== 'ok') { setError(`Switching failed: ${res.message}`); return }
     const listed = res.payload.attendance?.find(a => a.character.id === charId)?.status === 'waitlist'
-    setNotice(listed ? `${withRole(other!)} is full, so you are on the waitlist.` : `Switched to ${withRole(other!)}. Leadership will accept you again.`)
+    setNotice(listed ? `${withRole(to)} is full, so you are on the waitlist.` : `Switched to ${withRole(to)}. Leadership will accept you again.`)
     await onChanged()
   }
 
@@ -99,16 +100,7 @@ export function SignupCard({ event, charId, level, cls = '', specs = [], onChang
       {!closed && !signed && tooLow && <p className="text-sm text-amber-400">This character is level {level}. Raid sign-ups need level {MAX_LEVEL}.</p>}
       {!closed && !signed && !tooLow && (
         <div className="flex gap-3 items-end flex-wrap">
-          {specs.length > 1 && (
-            <div className="basis-full flex flex-col gap-1" role="radiogroup" aria-label="Come as"><span className="forge-label">Come as</span>
-              <div className="flex gap-2 flex-wrap">
-                {specs.map(s => (
-                  <button key={s} type="button" role="radio" aria-checked={s === spec} onClick={() => setSpec(s)}
-                    className={`px-3 py-1.5 rounded border text-sm cursor-pointer transition-colors ${s === spec ? 'border-[#c4af64] bg-[#c4af64]/10 text-[#c4af64]' : 'border-[#2a2d3a] text-[#9ca3af] hover:text-[#e2e4ed] hover:border-[#3a4060]'}`}>{withRole(s)}</button>
-                ))}
-              </div>
-            </div>
-          )}
+          {specs.length > 1 && <SpecPills label="Come as" specs={specs} value={spec} onPick={setSpec} text={withRole} className="basis-full" />}
           <label className="flex flex-col gap-1 flex-1 min-w-48"><span className="forge-label">Note (optional)</span>
             <textarea aria-label="Sign-up note" value={note} onChange={e => setNote(e.target.value)} rows={2} maxLength={500} placeholder="Late by 10 min, bringing consumables..." className={AREA} />
           </label>
@@ -116,8 +108,11 @@ export function SignupCard({ event, charId, level, cls = '', specs = [], onChang
           {full.length > 0 && <p className="basis-full text-xs text-amber-400/80">Full: {full.map(c => c.label).join(', ')}. Signing up for a full spot puts you on the waitlist.</p>}
         </div>
       )}
-      {!closed && signed && !leaving && other && (
-        <button type="button" onClick={doSwitch} className="block text-xs text-[#9ca3af] hover:text-[#c4af64] cursor-pointer">Switch to {withRole(other)}</button>
+      {!closed && signed && !leaving && specs.length > 1 && (
+        <div className="space-y-1">
+          <SpecPills label="Come as" specs={specs} value={asSpec} onPick={doSwitch} text={withRole} />
+          <p className="text-xs text-[#6b7280]">Switching is a new request, and your reserves follow that spec's list when it has one for this raid.</p>
+        </div>
       )}
       {!closed && signed && !leaving && (
         <button type="button" onClick={() => setLeaving(true)} className="text-xs text-[#6b7280] hover:text-red-400 cursor-pointer">Leave this {word}</button>

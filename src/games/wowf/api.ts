@@ -244,20 +244,20 @@ export function setReserveOutcome(id: string, outcome: string) {
   return forgeFetch<ApiReserve>(`${BASE}/reserves/${id}`, { method: 'PUT', body: JSON.stringify({ outcome }) })
 }
 
-// `note` is only changed when sent (null or '' clears it).
-export function putAttendance(eventId: string, entries: { character_id: string; status: string; note?: string | null }[]) {
+// `note` is only changed when sent (null or '' clears it); `spec` likewise changes the spec they come as.
+export function putAttendance(eventId: string, entries: { character_id: string; status: string; note?: string | null; spec?: string }[]) {
   return forgeFetch<{ applied: number; attendance: ApiAttendance[] }>(`${BASE}/events/${eventId}/attendance`, {
     method: 'PUT', body: JSON.stringify({ entries }),
   })
 }
 
-// Standing reserves per character; signing up copies them into the event.
-export function getPresets(characterId: string) {
-  return forgeFetch<ApiItem[]>(`${BASE}/characters/${characterId}/reserves`)
+// Standing reserves per character, one list per spec (no `spec` = main); signing up copies the list for the spec they come as.
+export function getPresets(characterId: string, spec?: string) {
+  return forgeFetch<ApiItem[]>(`${BASE}/characters/${characterId}/reserves${spec ? `?spec=${encodeURIComponent(spec)}` : ''}`)
 }
 
-export function putPresets(characterId: string, itemIds: string[]) {
-  return forgeFetch<ApiItem[]>(`${BASE}/characters/${characterId}/reserves`, { method: 'PUT', body: JSON.stringify({ item_ids: itemIds }) })
+export function putPresets(characterId: string, itemIds: string[], spec?: string) {
+  return forgeFetch<ApiItem[]>(`${BASE}/characters/${characterId}/reserves`, { method: 'PUT', body: JSON.stringify({ item_ids: itemIds, ...(spec ? { spec } : {}) }) })
 }
 
 export function signUp(eventId: string, characterId: string, note: string | null, spec?: string) {
