@@ -49,6 +49,8 @@ beforeEach(() => {
       store = store.map(c => (c.id === id ? { ...c, archived: false } : c))
       return Promise.resolve(ok(store.find(c => c.id === id)))
     }
+    if (method === 'POST' && u.endsWith('/claim')) return Promise.resolve(ok(null))
+    if (method === 'POST' && body.name === 'Made Already') return Promise.resolve(new Response(JSON.stringify({ status: 'error', message: 'claimable', payload: { character_id: 'p1', name: 'Made Already' } }), { status: 200 }))
     if (method === 'POST' && body.name === 'Taken Name') return Promise.resolve(new Response(JSON.stringify({ status: 'error', message: 'Name taken on PvP' }), { status: 200 }))
     if (method === 'POST') {
       const created = row({ id: `c${store.length + 1}`, ...body, main_spec: body.main_spec, off_spec: body.off_spec, is_main: store.length === 0 || body.is_main, position: store.length })
@@ -70,15 +72,46 @@ beforeEach(() => {
   })
 })
 
-function renderRoster() {
+// Logged in with Discord, but not in the guild.
+const guest: AuthContextType = { ...member, user: { ...member.user!, guilds: {} } }
+
+function renderRoster(value: AuthContextType = member) {
   return render(
-    <AuthContext.Provider value={member}>
+    <AuthContext.Provider value={value}>
       <CharacterRoster />
     </AuthContext.Provider>,
   )
 }
 
 describe('CharacterRoster', () => {
+  it('asks a guest for their guild and offers to claim a character leadership already made', async () => {
+    const user = userEvent.setup()
+    renderRoster(guest)
+    await user.click(await screen.findByRole('button', { name: '+ Add character' }))
+    await user.type(screen.getByLabelText('Character name'), 'Made Already')
+    await user.click(screen.getByRole('combobox', { name: 'Race' }))
+    await user.click(screen.getByRole('option', { name: 'Orc' }))
+    await user.click(screen.getByRole('combobox', { name: 'Class' }))
+    await user.click(screen.getByRole('option', { name: 'Shaman' }))
+    // Guests can't save without saying which guild they are in.
+    expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled()
+    await user.type(screen.getByLabelText('Guild'), 'Second Guild')
+    await user.click(screen.getByRole('button', { name: 'Add' }))
+
+    expect(await screen.findByText(/was already made by leadership/)).toBeInTheDocument()
+    expect(calls.find(c => c.method === 'POST')!.body).toMatchObject({ name: 'Made Already', data: { guild: 'Second Guild' } })
+    await user.click(screen.getByRole('button', { name: 'Request to claim' }))
+    expect(await screen.findByText('Request sent for Made Already. Leadership will review it.')).toBeInTheDocument()
+    expect(calls.some(c => c.method === 'POST' && c.url.endsWith('/characters/p1/claim'))).toBe(true)
+  })
+
+  it('does not ask a guild member for a guild', async () => {
+    const user = userEvent.setup()
+    renderRoster()
+    await user.click(await screen.findByRole('button', { name: '+ Add character' }))
+    expect(screen.queryByLabelText('Guild')).not.toBeInTheDocument()
+  })
+
   it('creates a character through the API and mirrors the list locally', async () => {
     const user = userEvent.setup()
     renderRoster()

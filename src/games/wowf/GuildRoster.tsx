@@ -131,7 +131,8 @@ function Table() {
   const activeChars = (e: GuildRosterEntry) => e.characters.filter(c => !c.archived)
   const noRole = members.filter(e => !e.has_role && activeChars(e).length > 0)
   const unregistered = members.filter(e => e.has_role && activeChars(e).length === 0)
-  const addable = members.filter(e => e.has_role)
+  // Guests can be given characters too (a pickup handed to the account behind it).
+  const addable = members
   const addOpts: SelectOption[] = addable.map(e => ({ value: e.user_id!, label: memberLabel(e) }))
 
   // Every mutation goes to forge-api and the roster reloads, so what you see is what it holds.
@@ -186,8 +187,8 @@ function Table() {
   const columns: Column<Row>[] = [
     { key: 'owner', label: 'Member', sortKey: r => r.owner.toLowerCase(), render: r => r.ownerId === null ? <span className="text-[#c4af64]">Pickup</span> : (
       <span className="flex flex-col leading-tight">
-        <span className={r.hasRole ? 'text-[#e2e4ed]' : 'text-red-400'} title={r.hasRole ? undefined : (r.isMember ? 'No WoW guild role' : 'Not in the Discord server')}>
-          {r.owner}{!r.hasRole && ' !'}
+        <span className={r.hasRole ? 'text-[#e2e4ed]' : 'text-amber-300'} title={r.hasRole ? undefined : (r.isMember ? 'No WoW guild role' : 'Not in the Discord server')}>
+          {r.owner}{!r.hasRole && <span className="ml-1.5 text-[10px] uppercase tracking-widest">guest</span>}
         </span>
         <span className="text-xs text-[#6b7280]">{r.discord}{r.nickname && ` · ${r.nickname}`}</span>
       </span>
@@ -198,6 +199,10 @@ function Table() {
         <span className="ml-2"><ArmoryLink name={r.name} /></span>
       </span>
     ) },
+    // Guild members are known by their Discord role; anything else is what was typed in.
+    { key: 'guild', label: 'Guild', sortKey: r => (r.hasRole ? 'running dawn' : (r.guild ?? '').toLowerCase()), render: r => (r.hasRole
+      ? <span className="text-green-400" title="Holds the WoW guild role on Discord">Running Dawn ✓</span>
+      : r.guild ? <span className="text-[#9ca3af]" title="Typed in by them or leadership; not checked">{r.guild} <span className="text-[10px] text-[#6b7280]">self-reported</span></span> : dim) },
     { key: 'level', label: 'Lvl', sortKey: r => r.level, render: r => <>{r.level}</>, className: 'text-right' },
     { key: 'class', label: 'Class', sortKey: r => r.class, render: r => <>{r.class}</> },
     { key: 'role', label: 'Role', sortKey: r => r.role, render: r => r.role ? <RoleBadge role={r.role} /> : dim },
@@ -254,8 +259,8 @@ function Table() {
         <button type="button" onClick={() => setAddPickup(true)} className="forge-btn cursor-pointer">+ Pickup</button>
       </div>
       {noRole.length > 0 && (
-        <p className="text-sm text-red-400">
-          No WoW guild role but still on the roster: {noRole.map(memberLabel).join(', ')}. Their characters can be archived below.
+        <p className="text-xs text-amber-300/90">
+          Guests (no WoW guild role) on the roster: {noRole.map(memberLabel).join(', ')}.
         </p>
       )}
       {unregistered.length > 0 && (
@@ -302,7 +307,7 @@ function Table() {
               columns={columns}
               data={filtered}
               rowKey={r => r.id}
-              rowClass={(r, i) => (r.hasRole || r.ownerId === null ? (i % 2 === 0 ? '#0f1117' : '#111420') : '#2a1416')}
+              rowClass={(_r, i) => (i % 2 === 0 ? '#0f1117' : '#111420')}
               defaultSort="owner"
               defaultSortDir="asc"
               footer={`${filtered.length} of ${showArchived ? rows.length : rows.filter(r => !r.archived).length} characters · ${members.length} members`}
@@ -315,6 +320,7 @@ function Table() {
           isNew={false}
           confirmSave={`Save changes to ${editing.owner}'s ${editing.name}?`}
           canSetMain={editing.ownerId !== null}
+          guildField={editing.hasRole ? undefined : 'optional'}
           onSave={saveEdit}
           onClose={() => setEditing(null)}
         />
@@ -335,6 +341,7 @@ function Table() {
           key="pickup"
           initial={newCharacter(false)}
           isNew
+          guildField="optional"
           confirmSave="Add this pickup character? It has no owner until you assign it."
           onSave={savePickup}
           onClose={() => setAddPickup(false)}
@@ -343,8 +350,8 @@ function Table() {
       {assigning && (
         <Modal open onClose={() => setAssigning(null)} title={`Assign ${assigning.name}`}>
           <div className="px-5 py-4 space-y-4">
-            <p className="text-sm text-[#9ca3af]">Hand this pickup character to a member with the WoW guild role. It goes to the end of their roster.</p>
-            <Select aria-label="Assign to" placeholder="Member" options={addOpts} isSearchable value={addOpts.find(o => o.value === assignTo) ?? null} onChange={o => setAssignTo(o?.value ?? null)} />
+            <p className="text-sm text-[#9ca3af]">Hand this pickup character to the account of the player behind it (a guild member, or a guest who has logged in and made a character). It goes to the end of their roster.</p>
+            <Select aria-label="Assign to" placeholder="Member or guest" options={addOpts} isSearchable value={addOpts.find(o => o.value === assignTo) ?? null} onChange={o => setAssignTo(o?.value ?? null)} />
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setAssigning(null)} className="forge-btn cursor-pointer">Cancel</button>
               <button type="button" onClick={assign} disabled={!assignTo} className="forge-btn-active cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">Assign</button>

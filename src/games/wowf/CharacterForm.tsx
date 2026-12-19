@@ -3,7 +3,7 @@ import { Modal } from '../../components/Modal'
 import { Select, type SelectOption } from '../../components/Select'
 import { ProfessionSelect } from './ProfessionSelect'
 import {
-  CLASS_SPECS, FACTIONS, FACTION_RACES, MAX_LEVEL, MAX_PROFESSIONS, RULESETS,
+  CLASS_SPECS, FACTIONS, FACTION_RACES, MAX_GUILD_NAME, MAX_LEVEL, MAX_PROFESSIONS, RULESETS,
   clampLevel, classesFor, roleFor, validName, type WowfCharacter,
 } from './roster'
 
@@ -32,10 +32,12 @@ interface Props {
   confirmSave?: string
   // Leadership only: members can't move their own main.
   canSetMain?: boolean
+  // Ask which guild the character is in: guests must say, leadership may note it for a pickup.
+  guildField?: 'required' | 'optional'
 }
 
 // Add / edit modal. Edits a draft; nothing reaches the roster until Save.
-export function CharacterForm({ initial, isNew, onSave, onClose, confirmSave, canSetMain }: Props) {
+export function CharacterForm({ initial, isNew, onSave, onClose, confirmSave, canSetMain, guildField }: Props) {
   const [draft, setDraft] = useState<WowfCharacter>(initial)
   const [confirming, setConfirming] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -51,7 +53,7 @@ export function CharacterForm({ initial, isNew, onSave, onClose, confirmSave, ca
   }
 
   // Rows 1 and 2 are required; specs and professions are optional.
-  const canSave = validName(draft.name) && !!draft.race && !!draft.class
+  const canSave = validName(draft.name) && !!draft.race && !!draft.class && (guildField !== 'required' || !!draft.guild?.trim())
   async function submit() {
     setSaveError(null)
     const failed = await onSave({ ...draft, name: draft.name.trim() })
@@ -129,6 +131,12 @@ export function CharacterForm({ initial, isNew, onSave, onClose, confirmSave, ca
             <ProfessionSelect label="Professions" value={draft.professions} max={MAX_PROFESSIONS} onChange={professions => set({ professions })} />
           </div>
         </div>
+
+        {guildField && (
+          <Field label={guildField === 'required' ? 'Guild (type None if unguilded)' : 'Guild (optional)'}>
+            <input type="text" aria-label="Guild" maxLength={MAX_GUILD_NAME} placeholder="Your in-game guild" value={draft.guild ?? ''} onChange={e => set({ guild: e.target.value })} className="forge-input md:w-1/2" />
+          </Field>
+        )}
 
         {saveError && <p className="text-sm text-red-400">{saveError}</p>}
         <div className="flex justify-end items-center gap-2 pt-2 border-t border-[#2a2d3a]">

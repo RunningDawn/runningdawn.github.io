@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { STORAGE_KEYS } from '../../config/storageKeys'
-import { createCharacter, deleteCharacter, listCharacters, putOrder, restoreCharacter, updateCharacter } from './api'
+import { claimCharacter, createCharacter, deleteCharacter, listCharacters, putOrder, restoreCharacter, updateCharacter } from './api'
 import { useWowfAccess } from './access'
 import { CharacterCard } from './CharacterCard'
 import { CharacterForm } from './CharacterForm'
@@ -30,9 +30,12 @@ export function CharacterRoster() {
 }
 
 function RosterEditor() {
-  const { ok } = useWowfAccess()
+  const { ok, guest } = useWowfAccess()
   const [chars, setChars] = useState<WowfCharacter[]>(readMirror)
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  // A name leadership already made a character for: offer to ask for it.
+  const [claim, setClaim] = useState<{ id: string; name: string } | null>(null)
   const [dragIndex, setDragIndex] = useState<number | null>(null)
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
   const [editing, setEditing] = useState<WowfCharacter | null>(null)
@@ -51,13 +54,18 @@ function RosterEditor() {
   }, [show])
 
   useEffect(() => {
-    if (!ok) return
+    if (!ok && !guest) return
     let cancelled = false
     listCharacters()
-      .then(res => { if (!cancelled && res.status === 'ok') show(res.payload.map(fromApi)) })
+      .then(res => {
+        if (cancelled) return
+        if (res.status === 'ok') show(res.payload.map(fromApi))
+        // A guest leadership has blocked (or a paused registration) is told why.
+        else if (guest) setError(res.message)
+      })
       .catch(() => { /* offline - keep the mirror */ })
     return () => { cancelled = true }
-  }, [ok, show])
+  }, [ok, guest, show])
 
   // Returns the API's message for errors the open form should show (e.g. a name clash).
   async function run(action: () => Promise<{ status: string; message?: string }>, what: string, inForm = false): Promise<string | null> {
@@ -85,6 +93,20 @@ function RosterEditor() {
 
   async function commit(char: WowfCharacter) {
     const base = chars.find(c => c.id === char.id)?.updatedAt ?? null
+    setNotice(null)
+    if (isNew) {
+      const res = await createCharacter(toApi(char))
+      const made = res as unknown as { message?: string; payload?: { character_id: string; name: string } }
+      if (res.status !== 'ok' && made.message === 'claimable' && made.payload) {
+        setClaim({ id: made.payload.character_id, name: made.payload.name })
+        setEditing(null)
+        return null
+      }
+      if (res.status !== 'ok') return res.message
+      setEditing(null)
+      await reload()
+      return null
+    }
     const failed = isNew
       ? await run(() => createCharacter(toApi(char)), 'Adding the character', true)
       : await run(() => updateCharacter(char.id, toApi(char, base)), 'The edit', true)
@@ -109,6 +131,22 @@ function RosterEditor() {
   return (
     <div className="space-y-3">
       {error && <p className="text-sm text-red-400">{error}</p>}
+      {notice && <p className="text-sm text-[#c4af64]">{notice}</p>}
+      {claim && (
+        <div className="forge-card space-y-2 border-[#c4af64]/40" role="alert">
+          <p className="text-sm text-[#e2e4ed]"><b>{claim.name}</b> was already made by leadership. Do you want to put in a request to claim it for your account?</p>
+          <p className="text-xs text-[#6b7280]">Leadership reviews the request. If they approve it, the character moves to your roster with its raid history and SR+ bonus.</p>
+          <div className="flex gap-2">
+            <button type="button" className="forge-btn-active cursor-pointer" onClick={async () => {
+              const res = await claimCharacter(claim.id)
+              if (res.status === 'ok') setNotice(`Request sent for ${claim.name}. Leadership will review it.`)
+              else setError(`The request failed: ${res.message}`)
+              setClaim(null)
+            }}>Request to claim</button>
+            <button type="button" className="forge-btn cursor-pointer" onClick={() => setClaim(null)}>Cancel</button>
+          </div>
+        </div>
+      )}
       {active.length === 0 && (
         <p className="text-sm text-[#6b7280]">No characters yet. Add your main to get started.</p>
       )}
@@ -130,7 +168,7 @@ function RosterEditor() {
         + Add character
       </button>
       {editing && (
-        <CharacterForm key={editing.id} initial={editing} isNew={isNew} onSave={commit} onClose={() => setEditing(null)} />
+        <CharacterForm key={editing.id} initial={editing} isNew={isNew} onSave={commit} onClose={() => setEditing(null)} guildField={guest ? 'required' : undefined} />
       )}
       {archived.length > 0 && (
         <details className="border border-[#2a2d3a] rounded-lg px-4 py-2">

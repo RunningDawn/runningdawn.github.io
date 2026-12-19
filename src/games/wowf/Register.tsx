@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { Select, type SelectOption } from '../../components/Select'
 import { getEvent, listCharacters, listEvents, type ApiEventDetail } from './api'
 import { formatWhen } from './eventTime'
-import { CancelledBadge, CharacterOptionLabel, CompositionLine, KindBadge, Spinner, StyleBadge } from './eventUi'
+import { CancelledBadge, CharacterOptionLabel, CompositionLine, KindBadge, SignupCounts, Spinner, StyleBadge } from './eventUi'
 import { SignupCard } from './SignupCard'
 import { eventStyle, type ApiCharacter } from './roster'
 
@@ -67,8 +67,14 @@ function Upcoming() {
             ? <p className="text-sm text-[#6b7280]">{chosen.name} is on {chosen.ruleset}; this event is on {e.ruleset}.</p>
             : <SignupCard key={charId ?? ''} event={e} charId={charId} level={chosen?.level} cls={chosen?.class} specs={[chosen?.main_spec, chosen?.off_spec].filter((s): s is string => !!s)} onChanged={() => refresh(e.id)} />}
           <div className="flex items-center gap-3 flex-wrap text-xs text-[#6b7280]">
-            <span>{e.attendance.filter(a => ['signed', 'accepted', 'present', 'late'].includes(a.status)).length} signed up{e.attendance.some(a => a.status === 'waitlist') && `, ${e.attendance.filter(a => a.status === 'waitlist').length} on the waitlist`}.</span>
-            <CompositionLine data={e.data} attendance={e.attendance} />
+            {e.guest_view
+              ? <SignupCounts signups={e.signups} />
+              : (
+                <>
+                  <span>{e.attendance.filter(a => ['signed', 'accepted', 'present', 'late'].includes(a.status)).length} signed up{e.attendance.some(a => a.status === 'waitlist') && `, ${e.attendance.filter(a => a.status === 'waitlist').length} on the waitlist`}.</span>
+                  <CompositionLine data={e.data} attendance={e.attendance} />
+                </>
+              )}
             {e.kind === 'raid' && <Link to={`/wow-forever/loot/${e.id}`} className="text-[#c4af64] hover:underline">Reserves &rarr;</Link>}
           </div>
         </div>

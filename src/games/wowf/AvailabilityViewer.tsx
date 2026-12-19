@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import { createEvent, getAvailabilitySummary, getHeatmap, getMyAvailability, listEvents, type ApiBestSlot, type ApiEvent, type ApiHeatmap, type EventBody } from './api'
+import { createEvent, getAvailabilitySummary, getHeatmap, getMyAvailability, listEvents, type ApiBestSlot, type ApiEvent, type ApiHeatmap, type EventBody, type Who } from './api'
 import { EventForm } from './EventForm'
 import { useWowfAccess } from './access'
 import { HourGrid } from './HourGrid'
-import { Spinner } from './eventUi'
+import { SpecPills, Spinner } from './eventUi'
 import { eventHours } from './eventTime'
 import { BestSlots } from './BestSlots'
 import { RoleTiles } from './RoleTiles'
@@ -11,6 +11,7 @@ import { roleTally, tileOf } from './roster'
 import { DAY, DAYS, WEEK, browserTz, onTzChange, cellInstant, hourLabel, isoDate, localMonday, slotKey, utcMonday, weekLabel } from './weekTime'
 
 const WEEKS = 4
+const WHO: Record<Who, string> = { members: 'Guild members', external: 'Guests', all: 'Everyone' }
 
 function Viewer() {
   const [tz, setTz] = useState(browserTz)
@@ -25,6 +26,7 @@ function Viewer() {
   const [best, setBest] = useState<ApiBestSlot[] | null>(null)
   const [glow, setGlow] = useState<Set<string> | null>(null)
   const [creating, setCreating] = useState<ApiBestSlot | null>(null)
+  const [whose, setWhose] = useState<Who>('members')
 
   const firstWall = useMemo(() => localMonday(new Date(), tz), [tz])
   const rangeStart = useMemo(() => utcMonday(cellInstant(firstWall, 0, 0, tz)), [firstWall, tz])
@@ -46,13 +48,13 @@ function Viewer() {
   }
   useEffect(() => {
     let live = true
-    getHeatmap(isoDate(rangeStart), 6).then(res => {
+    getHeatmap(isoDate(rangeStart), 6, whose).then(res => {
       if (!live) return
-      if (res.status === 'ok') setData(res.payload)
+      if (res.status === 'ok') { setData(res.payload); setPicked(new Set()) }
       else setError(res.message)
     })
     return () => { live = false }
-  }, [rangeStart])
+  }, [rangeStart, whose])
 
   const wall = firstWall + tab * WEEK
   useEffect(() => {
@@ -63,7 +65,7 @@ function Viewer() {
     })
     return () => { live = false }
   }, [wall, tz, length])
-  const names = useMemo(() => new Map((data?.users ?? []).map(u => [u.user_id, u.nickname ?? u.username])), [data])
+  const names = useMemo(() => new Map((data?.users ?? []).map(u => [u.user_id, (u.nickname ?? u.username) + (u.guest ? ' (guest)' : '')])), [data])
   const roles = useMemo(() => new Map((data?.users ?? []).map(u => [u.user_id, u.role])), [data])
   const eventsAt = useMemo(() => eventHours(events), [events])
   const evAt = (wd: number, h: number) => (showEvents ? eventsAt.get(slotKey(cellInstant(wall, wd, h, tz))) ?? [] : [])
@@ -104,11 +106,14 @@ function Viewer() {
       </div>
       <p className="text-xs text-[#6b7280]">{weekLabel(wall)} to {weekLabel(wall + 6 * DAY)}, shown in {tz.replace(/_/g, ' ')}. Only members whose main is level 60 count. Hover a cell for who is free and their mains' roles; pick people below to see when they overlap (green = everyone picked, amber = some).</p>
 
+      <SpecPills label="Whose availability" specs={Object.keys(WHO)} value={whose} onPick={w => setWhose(w as Who)} text={w => WHO[w as Who]} />
+
       <div className="flex flex-wrap gap-1.5">
+        {data.users.length === 0 && <p className="text-xs text-[#6b7280]">Nobody here yet.</p>}
         {data.users.map(u => (
           <button key={u.user_id} type="button" aria-pressed={picked.has(u.user_id)} onClick={() => togglePick(u.user_id)}
             className={`px-2 py-0.5 rounded text-xs cursor-pointer border ${picked.has(u.user_id) ? 'border-[#c4af64] text-[#c4af64] bg-[#c4af64]/10' : 'border-[#2a2d3a] text-[#9ca3af] hover:text-[#e2e4ed]'}`}>
-            {u.nickname ?? u.username}
+            {names.get(u.user_id)}
           </button>
         ))}
         {picked.size > 0 && <button type="button" onClick={() => setPicked(new Set())} className="text-xs text-[#6b7280] hover:text-[#e2e4ed] cursor-pointer px-2">Clear picks</button>}

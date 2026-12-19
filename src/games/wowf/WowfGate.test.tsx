@@ -54,6 +54,18 @@ describe('WowfGate', () => {
     expect(screen.getByText("You don't have the WoW: Forever member role.")).toBeInTheDocument()
   })
 
+  it('lets any logged-in account into a guest page, but still asks for a login', () => {
+    const page = (value: AuthContextType) => render(
+      <AuthContext.Provider value={value}><WowfGate guests><p>guest page</p></WowfGate></AuthContext.Provider>,
+    )
+    const { unmount } = page(ctx({ isAuthenticated: true, user: user(false, false) }))
+    expect(screen.getByText('guest page')).toBeInTheDocument()
+    unmount()
+    page(ctx({}))
+    expect(screen.queryByText('guest page')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Login with Discord' })).toBeInTheDocument()
+  })
+
   it('renders children for a member with the role', () => {
     renderGate(ctx({ isAuthenticated: true, user: user(true, true) }))
     expect(screen.getByText('secret')).toBeInTheDocument()

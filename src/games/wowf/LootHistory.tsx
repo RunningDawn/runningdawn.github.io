@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { DataTable, type Column } from '../../components/DataTable'
 import { Select, type SelectOption } from '../../components/Select'
 import { listDrops, listEvents, type ApiDrop, type ApiEvent } from './api'
+import { useWowfAccess } from './access'
 import { formatWhen } from './eventTime'
 import { DropKind, Spinner } from './eventUi'
 import { ItemTooltip } from './ItemTooltip'
@@ -10,12 +11,23 @@ import { CLASS_COLORS } from './roster'
 
 const ANY = ''
 
+// One line per drop, for pasting into Discord when someone asks.
+function dropsAsText(drops: ApiDrop[]): string {
+  return drops.map(d => {
+    const how = !d.character ? 'Disenchanted' : d.character.pug ? 'PUG' : d.sr ? `SR +${d.plus}` : d.item.hard_reserved ? 'Guild hard reserve' : 'Free roll'
+    const when = d.event.starts_at ? d.event.starts_at.slice(0, 10) : ''
+    return [`${when} ${d.event.name}`.trim(), d.boss ? `${d.item.name} (${d.boss.name})` : d.item.name, d.character?.name ?? '-', how].join(' | ')
+  }).join('\n')
+}
+
 function History() {
   const [rows, setRows] = useState<ApiDrop[] | null>(null)
   const [events, setEvents] = useState<ApiEvent[]>([])
   const [error, setError] = useState<string | null>(null)
   const [eventId, setEventId] = useState(ANY)
   const [search, setSearch] = useState('')
+  const [copied, setCopied] = useState<string | null>(null)
+  const { leadership } = useWowfAccess()
 
   useEffect(() => {
     let live = true
@@ -59,7 +71,14 @@ function History() {
         <div className="w-72"><Select aria-label="Event filter" options={eventOpts} value={eventOpts.find(o => o.value === eventId) ?? eventOpts[0]} onChange={o => setEventId(o?.value ?? ANY)} /></div>
         <input type="text" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search item or winner…" aria-label="Search"
           className="bg-[#1a1d27] border border-[#2a2d3a] text-[#e2e4ed] rounded px-3 py-1.5 text-xs w-56 focus:outline-none focus:border-[#c4af64] placeholder-[#6b7280]" />
+        {leadership && filtered.length > 0 && (
+          <button type="button" className="forge-btn cursor-pointer text-xs ml-auto" title="Copies what is listed below (after the filter and search) as plain text"
+            onClick={() => navigator.clipboard.writeText(dropsAsText(filtered)).then(
+              () => setCopied(`Copied ${filtered.length} drop${filtered.length === 1 ? '' : 's'}.`),
+              () => setCopied('Copy failed; your browser blocked the clipboard.'))}>Copy as text</button>
+        )}
       </div>
+      {copied && <p className="text-xs text-[#c4af64]">{copied}</p>}
       {filtered.length === 0
         ? <p className="text-sm text-[#6b7280] py-6 text-center">No loot recorded yet.</p>
         : <DataTable columns={columns} data={filtered} rowKey={d => d.id} defaultSort="event" defaultSortDir="desc" footer={`${filtered.length} drop${filtered.length === 1 ? '' : 's'}`} />}

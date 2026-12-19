@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { ItemTooltip } from './ItemTooltip'
-import { bossNames, bossOrder, imageSrc, type ApiAttendance, type ApiBoss, type ApiDrop, type ApiItem, type ApiReserve, type ItemOption } from './api'
+import { bossNames, bossOrder, imageSrc, type ApiAttendance, type ApiBoss, type ApiDrop, type ApiItem, type ApiReserve, type ItemOption, type ApiRoleCount } from './api'
 import { CLASS_COLORS, armoryUrl, capFull, eventCaps, specIcon, type ApiCharacter } from './roster'
 
 export function KindBadge({ kind }: { kind: string }) {
@@ -22,6 +22,18 @@ export function CompositionLine({ data, attendance }: { data: Record<string, unk
       {caps.map(c => (
         <span key={c.key} className={c.want === 0 ? 'text-[#9ca3af]' : capFull(c) ? 'text-green-400' : 'text-amber-400'}>{c.label} {c.have}/{c.want}</span>
       ))}
+    </span>
+  )
+}
+
+/** Head counts for people who don't get to see who is coming. */
+export function SignupCounts({ signups }: { signups?: ApiRoleCount }) {
+  if (!signups) return null
+  const roles = [['tank', 'tank'], ['healer', 'healer'], ['dps', 'dps'], ['none', 'no role']] as const
+  const parts = roles.filter(([k]) => signups[k] > 0).map(([k, label]) => `${signups[k]} ${label}`)
+  return (
+    <span className="text-xs text-[#6b7280]">
+      {signups.total} signed up{parts.length > 0 && ` (${parts.join(', ')})`}{(signups.waitlist ?? 0) > 0 && `, ${signups.waitlist} on the waitlist`}.
     </span>
   )
 }
@@ -131,10 +143,12 @@ export function ItemThumb({ item }: { item: Pick<ApiItem, 'image_url' | 'name' |
 
 
 // The whole loot list by boss: who reserved each item and their +X, or a free roll.
-export function LootTable({ bosses, reserves, renderActions }: {
+// `counts` (reserves per item id) is the guest view: `reserves` then holds only their own.
+export function LootTable({ bosses, reserves, renderActions, counts }: {
   bosses: ApiBoss[]
   reserves: ApiReserve[]
   renderActions?: (r: ApiReserve) => ReactNode
+  counts?: Record<string, number>
 }) {
   const byItem = reserves.reduce<Record<string, ApiReserve[]>>((acc, r) => {
     (acc[r.item.id] ??= []).push(r)
@@ -149,6 +163,7 @@ export function LootTable({ bosses, reserves, renderActions }: {
           <h4 className="text-sm font-semibold text-[#c4af64]">{b.name}</h4>
           {b.items.map(i => {
             const rs = byItem[i.id] ?? []
+            const others = (counts?.[i.id] ?? rs.length) - rs.length
             return (
               <div key={i.id} className="flex items-start gap-2">
                 <ItemThumb item={i} />
@@ -156,7 +171,7 @@ export function LootTable({ bosses, reserves, renderActions }: {
                   <p className="flex items-center gap-2 text-sm text-[#e2e4ed]"><ItemTooltip item={i}>{i.name}</ItemTooltip><ClassBadges classes={i.recommended_classes} />{i.hard_reserved && <HardReserveBadge note={i.hard_reserve_note} />}</p>
                   {i.hard_reserved
                     ? null
-                    : rs.length === 0
+                    : rs.length === 0 && others <= 0
                     ? <p className="text-xs text-[#4b5563]">Free roll</p>
                     : (
                       <div className="flex flex-wrap gap-x-4 gap-y-1">
@@ -168,6 +183,7 @@ export function LootTable({ bosses, reserves, renderActions }: {
                             {renderActions?.(r)}
                           </span>
                         ))}
+                        {others > 0 && <span className="text-xs text-[#9ca3af]">{rs.length > 0 ? `+ ${others} other${others === 1 ? '' : 's'}` : `${others} reserved`}</span>}
                       </div>
                     )}
                 </div>

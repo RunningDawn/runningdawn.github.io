@@ -134,6 +134,9 @@ export interface WowfCharacter {
   professions: string[]
   main: boolean
   archived?: boolean
+  // The guild a guest or pickup says they are in (typed, never checked). Guild members
+  // are known by their Discord role instead.
+  guild?: string
   // Server stamp of the last save (null before the first save).
   updatedAt: string | null
 }
@@ -175,6 +178,7 @@ export interface CharacterBody {
   off_spec: string | null
   professions: string[]
   is_main: boolean
+  data?: Record<string, unknown>
   base_updated_at?: string | null
 }
 
@@ -194,6 +198,7 @@ export function fromApi(row: ApiCharacter): WowfCharacter {
     role: row.role ?? '',
     professions: row.professions,
     main: row.is_main,
+    guild: typeof row.data?.guild === 'string' ? row.data.guild : '',
     updatedAt: row.updated_at,
   }] }).characters[0]
   return { ...c, main: row.is_main, archived: row.archived === true }
@@ -211,6 +216,7 @@ export function toApi(c: WowfCharacter, baseUpdatedAt?: string | null): Characte
     off_spec: c.secondSpec || null,
     professions: [...c.professions].sort(),
     is_main: c.main,
+    data: c.guild?.trim() ? { guild: c.guild.trim() } : {},
   }
   if (baseUpdatedAt !== undefined) body.base_updated_at = baseUpdatedAt
   return body
@@ -233,6 +239,8 @@ export function newCharacter(main: boolean): WowfCharacter {
     updatedAt: null,
   }
 }
+
+export const MAX_GUILD_NAME = 40
 
 export const clampLevel = (n: number) => Math.min(MAX_LEVEL, Math.max(1, Math.floor(n) || 1))
 
@@ -276,6 +284,7 @@ export function sanitize(raw: unknown): Roster {
       professions: profs,
       main: r.main === true,
       archived: r.archived === true,
+      guild: typeof r.guild === 'string' ? r.guild.slice(0, MAX_GUILD_NAME) : '',
       updatedAt: typeof r.updatedAt === 'string' && !Number.isNaN(Date.parse(r.updatedAt)) ? r.updatedAt : null,
     }
   })

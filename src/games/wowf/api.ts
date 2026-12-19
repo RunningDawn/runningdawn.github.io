@@ -13,6 +13,11 @@ export function createCharacter(body: CharacterBody) {
   return forgeFetch<ApiCharacter>(`${BASE}/characters`, { method: 'POST', body: JSON.stringify(body) })
 }
 
+// Ask leadership for a character they made before you had an account.
+export function claimCharacter(id: string) {
+  return forgeFetch<null>(`${BASE}/characters/${id}/claim`, { method: 'POST' })
+}
+
 export function updateCharacter(id: string, body: CharacterBody) {
   return forgeFetch<ApiCharacter>(`${BASE}/characters/${id}`, { method: 'PUT', body: JSON.stringify(body) })
 }
@@ -41,6 +46,37 @@ export interface GuildRosterEntry {
   is_member: boolean
   has_role: boolean
   characters: ApiCharacter[]
+}
+
+// Leadership's lock on guests (accounts outside the guild): who is blocked, and whether
+// new guests may register. Guild members are never affected.
+export interface ApiAccess { paused: boolean; blocked: { user_id: string; username: string | null }[] }
+
+export function getAccess() {
+  return forgeFetch<ApiAccess>(`${BASE}/guild/access`)
+}
+
+export function putAccess(paused: boolean, blocked: string[]) {
+  return forgeFetch<ApiAccess>(`${BASE}/guild/access`, { method: 'PUT', body: JSON.stringify({ paused, blocked }) })
+}
+
+// Things for leadership to look at: a request to take over a character they made
+// (`user_id`/`username` is who asked), or a name held twice on a realm.
+export interface ApiNotice {
+  kind: 'claim' | 'name_clash'
+  name: string
+  ruleset: string
+  characters: ApiCharacter[]
+  user_id?: string
+  username?: string | null
+}
+
+export function getNotices() {
+  return forgeFetch<ApiNotice[]>(`${BASE}/guild/notices`)
+}
+
+export function dismissClaim(characterId: string) {
+  return forgeFetch<null>(`${BASE}/guild/characters/${characterId}/claim`, { method: 'DELETE' })
 }
 
 export function getGuildRoster() {
@@ -152,6 +188,10 @@ export interface ReserveCharacter {
   specs?: string[]
   // Drop winners only: someone outside the roster.
   pug?: boolean
+  // Attendance rows only: a logged-in account outside the guild, and the guild a guest or
+  // pickup typed in (self-reported; guild members are known by their Discord role instead).
+  guest?: boolean
+  guild?: string | null
 }
 
 export interface ApiReserve {
@@ -200,6 +240,9 @@ export interface ApiEventDetail extends ApiEvent {
   attendance: ApiAttendance[]
   drops: ApiDrop[]
   adjustments?: ApiAdjustment[]
+  // Guests get their own rows only, with head counts (`signups`) and reserves per item instead.
+  guest_view?: boolean
+  reserve_counts?: Record<string, number>
 }
 
 export interface ApiHistoryEntry {
@@ -320,8 +363,11 @@ export interface ApiAvailabilityWindow {
   free_all: string[]
 }
 
-export function getAvailabilityWindow(start: string, minutes: number, realm: string) {
-  return forgeFetch<ApiAvailabilityWindow>(`${BASE}/availability/window?start=${encodeURIComponent(start)}&minutes=${minutes}&realm=${encodeURIComponent(realm)}`)
+// Whose availability: guild members (the default), guests outside the guild, or everyone.
+export type Who = 'members' | 'external' | 'all'
+
+export function getAvailabilityWindow(start: string, minutes: number, realm: string, who: Who = 'members') {
+  return forgeFetch<ApiAvailabilityWindow>(`${BASE}/availability/window?start=${encodeURIComponent(start)}&minutes=${minutes}&realm=${encodeURIComponent(realm)}&who=${who}`)
 }
 
 export interface ApiAudit {
@@ -375,8 +421,9 @@ export interface ApiAvailability { tz: string | null; default_hours: number[] | 
 export interface ApiHeatmap {
   start: string
   weeks: number
-  // Only members whose main is max level; `entered` = has saved a week or a default pattern.
-  users: { user_id: string; username: string; nickname: string | null; role: string | null; entered: boolean }[]
+  // Only people whose main is max level; `entered` = has saved a week or a default pattern;
+  // `guest` = an account outside the guild.
+  users: { user_id: string; username: string; nickname: string | null; role: string | null; entered: boolean; guest?: boolean }[]
   slots: Record<string, string[]>
 }
 
@@ -403,8 +450,8 @@ export function getAvailabilitySummary(start: string, hours: number, length: num
   return forgeFetch<ApiSummary>(`${BASE}/availability/summary?start=${encodeURIComponent(start)}&hours=${hours}&length=${length}`)
 }
 
-export function getHeatmap(start: string, weeks: number) {
-  return forgeFetch<ApiHeatmap>(`${BASE}/availability?start=${start}&weeks=${weeks}`)
+export function getHeatmap(start: string, weeks: number, who: Who = 'members') {
+  return forgeFetch<ApiHeatmap>(`${BASE}/availability?start=${start}&weeks=${weeks}&who=${who}`)
 }
 
 // Loot catalog: raids -> bosses -> items.

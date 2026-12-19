@@ -161,10 +161,14 @@ function Manage({ eventId }: { eventId: string }) {
   const waitlist = bySignup.filter(a => a.status === 'waitlist')
   // Signed up but not yet accepted by leadership.
   const pending = coming.filter(a => a.status === 'signed')
+  // Outside the guild: a guest account, or a pickup leadership added. Guild members go first.
+  const outside = (a: (typeof coming)[number]) => !!a.character.guest || a.character.user_id === null
+  const membersFirst = (list: typeof coming) => [...list].sort((a, b) => Number(outside(a)) - Number(outside(b)))
+  const pendingMembers = pending.filter(a => !outside(a))
   const place = new Map([...coming, ...waitlist].map((a, i) => [a.character.id, i < coming.length ? i + 1 : i - coming.length + 1]))
   const groups = [
-    ...ROLES.map(r => ({ label: r, people: coming.filter(a => a.character.role === r) })),
-    { label: 'No role', people: coming.filter(a => !ROLES.includes(a.character.role ?? '')) },
+    ...ROLES.map(r => ({ label: r, people: membersFirst(coming.filter(a => a.character.role === r)) })),
+    { label: 'No role', people: membersFirst(coming.filter(a => !ROLES.includes(a.character.role ?? ''))) },
     { label: 'Waitlist', people: waitlist },
     { label: 'Not coming', people: event.attendance.filter(a => out(a.status)) },
   ].filter(g => g.people.length > 0)
@@ -239,11 +243,11 @@ function Manage({ eventId }: { eventId: string }) {
       <section className="space-y-3">
         <div className="flex items-center gap-3 flex-wrap">
           <CollapseHeading open={showPeople} onToggle={togglePeople}>People{event.attendance.length > 0 && ` (${coming.length} coming${pending.length ? `, ${pending.length} to accept` : ''}${waitlist.length ? `, ${waitlist.length} waitlisted` : ''})`}</CollapseHeading>
-          {pending.length > 1 && (
-            <button type="button" className="forge-btn cursor-pointer text-xs ml-auto"
-              onClick={() => run(() => putAttendance(event.id, pending.map(a => ({ character_id: a.character.id, status: 'accepted' }))), 'Accepting')}>Accept all {pending.length}</button>
+          {pendingMembers.length > 1 && (
+            <button type="button" className="forge-btn cursor-pointer text-xs ml-auto" title={pendingMembers.length < pending.length ? 'Guests are accepted one by one' : undefined}
+              onClick={() => run(() => putAttendance(event.id, pendingMembers.map(a => ({ character_id: a.character.id, status: 'accepted' }))), 'Accepting')}>Accept all {pendingMembers.length}{pendingMembers.length < pending.length ? ' guild members' : ''}</button>
           )}
-          <div className={`w-64 ${pending.length > 1 ? '' : 'ml-auto'}`}>
+          <div className={`w-64 ${pendingMembers.length > 1 ? '' : 'ml-auto'}`}>
             <Select aria-label="Add person" placeholder="Add person…" options={addOpts} value={null} isSearchable onChange={o => { if (o) addPerson(o.value) }} />
           </div>
         </div>
@@ -266,6 +270,8 @@ function Manage({ eventId }: { eventId: string }) {
                     <span className="w-5 shrink-0">{cameAs && <SpecIcon cls={a.character.class} spec={cameAs} />}</span>
                     <span className="flex-1 min-w-0 truncate">
                       <CharacterName character={a.character} />
+                      {outside(a) && <span className="ml-2 text-[10px] uppercase tracking-widest px-1 rounded text-amber-300 bg-amber-900/30" title={a.character.guest ? 'Guest: signed up with their own account, not in the guild' : 'Pickup: added by leadership, no account'}>PUG</span>}
+                      {outside(a) && a.character.guild && <span className="ml-1.5 text-xs text-[#6b7280]" title="Self-reported; not checked">&lt;{a.character.guild}&gt;</span>}
                       <span className="ml-2 text-xs text-[#9ca3af]">{cameAs ? `${cameAs} ` : ''}{a.character.class}</span>
                       {otherSpec && (
                         <button type="button" aria-label={`Switch ${a.character.name} to ${otherSpec}`} title="Change the spec they come as. Open reserves follow that spec's presets when it has any for this raid."

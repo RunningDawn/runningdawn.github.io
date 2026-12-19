@@ -24,6 +24,8 @@ export function DropRecorder({ event, bosses, run }: Props) {
   const winnerOpts = useMemo<SelectOption[]>(() => event.attendance.filter(a => a.status !== 'withdrawn').map(a => ({ value: a.character.id, label: a.character.name })), [event])
   const reserversOf = (id: string) => event.reserves.filter(r => r.item.id === id).sort((a, b) => b.plus - a.plus)
   const droppedAt = (id: string) => event.drops.filter(d => d.boss?.id === id).length
+  // Outside the guild (guest account or pickup), so the raid lead can weigh it.
+  const pugs = useMemo(() => new Set(event.attendance.filter(a => a.character.guest || a.character.user_id === null).map(a => a.character.id)), [event])
 
   function award(characterId: string | null, pugName?: string) {
     run(() => recordDrop(event.id, itemId!, characterId, bossId ?? undefined, pugName), 'Recording the drop')
@@ -78,6 +80,7 @@ export function DropRecorder({ event, bosses, run }: Props) {
                 {reservers.map(r => (
                   <div key={r.id} className="flex items-center gap-3 text-sm">
                     <CharacterName character={r.character} />
+                    {pugs.has(r.character.id) && <span className="text-[10px] uppercase tracking-widest px-1 rounded text-amber-300 bg-amber-900/30">PUG</span>}
                     <span className="text-xs text-[#c4af64]">+{r.plus}</span>
                     {r.outcome !== 'reserved' && <OutcomeTag outcome={r.outcome} />}
                     <button type="button" onClick={() => award(r.character.id)} aria-label={`Won ${r.character.name}`} className="ml-auto forge-btn-active cursor-pointer text-xs">Won</button>

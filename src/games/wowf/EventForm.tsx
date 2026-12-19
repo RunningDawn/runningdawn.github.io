@@ -53,6 +53,8 @@ export function EventForm({ initial, preset, onSave, onClose }: Props) {
   const [style, setStyle] = useState(eventStyle(initial?.data ?? {}))
   const [comp, setComp] = useState(eventComposition(initial?.data ?? {}) ?? NONE)
   const [limits, setLimits] = useState(eventLimits(initial?.data ?? {}))
+  // Raids only: people outside the guild can see it and sign up.
+  const [guests, setGuests] = useState(initial?.data?.guests === true)
   // No default duration: leadership has to choose one.
   const [hours, setHours] = useState<number | null>(initial ? Math.floor(initial.duration_minutes / 60) : preset?.hours ?? null)
   const [mins, setMins] = useState<number | null>(initial ? initial.duration_minutes % 60 : preset ? 0 : null)
@@ -72,7 +74,7 @@ export function EventForm({ initial, preset, onSave, onClose }: Props) {
     const t = Date.parse(when)
     if (Number.isNaN(t) || !durationOk) { setFree(null); return }
     let live = true
-    getAvailabilityWindow(new Date(t).toISOString(), duration, realm).then(res => {
+    getAvailabilityWindow(new Date(t).toISOString(), duration, realm, guests && kind === 'raid' ? 'all' : 'members').then(res => {
       if (!live) return
       if (res.status !== 'ok' || !res.payload?.hours) { setFree(null); return }
       const roles = new Map(res.payload.users.map(u => [u.user_id, u.role]))
@@ -80,7 +82,7 @@ export function EventForm({ initial, preset, onSave, onClose }: Props) {
       setFree(`${res.payload.free_all.length} free for the whole event, ${atStart} at the start: ${roleSummary(roleCounts(res.payload.free_all.map(id => roles.get(id))), res.payload.free_all.length)}.`)
     })
     return () => { live = false }
-  }, [when, duration, durationOk, realm])
+  }, [when, duration, durationOk, realm, guests, kind])
 
   useEffect(() => {
     const t = Date.parse(`${from}T00:00`)
@@ -120,6 +122,7 @@ export function EventForm({ initial, preset, onSave, onClose }: Props) {
         composition: comp.tank + comp.healer + comp.dps > 0 ? comp : undefined,
         // A limit left blank is dropped.
         limits: Object.values(limits).some(n => n > 0) ? Object.fromEntries(Object.entries(limits).filter(([, n]) => n > 0)) : undefined,
+        guests: kind === 'raid' && guests ? true : undefined,
       },
     })
     if (failed) setSaveError(failed)
@@ -198,7 +201,13 @@ export function EventForm({ initial, preset, onSave, onClose }: Props) {
             onChange={o => { if (o) setLimits(l => ({ ...l, [o.value]: 1 })) }} />
           <p className="text-[10px] text-[#6b7280]">Sign-ups past a role count above or a limit here go on the waitlist until you pull them in. People you add yourself skip the check.</p>
         </div>
-        {free && <p className="text-xs text-[#6b7280]">{free}</p>}
+        {kind === 'raid' && (
+          <label className="flex items-start gap-2 text-sm text-[#9ca3af] cursor-pointer">
+            <input type="checkbox" aria-label="Open to guests" checked={guests} onChange={e => setGuests(e.target.checked)} className="mt-1" />
+            <span>Open to guests<span className="block text-[10px] text-[#6b7280]">Anyone with a Discord login can see this raid, sign up and reserve. They hold no spot until you accept them, and see head counts, not names.</span></span>
+          </label>
+        )}
+        {free && <p className="text-xs text-[#6b7280]">{free}{guests && kind === 'raid' ? ' (guests included)' : ''}</p>}
         <Field label="Notes">
           <textarea aria-label="Notes" value={notes} onChange={e => setNotes(e.target.value)} rows={3} className="forge-input" />
         </Field>

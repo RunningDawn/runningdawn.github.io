@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { AuthContext, type AuthContextType } from '../../auth/authContext'
@@ -634,6 +634,63 @@ describe('Loot drops', () => {
     await user.click(screen.getByRole('combobox', { name: 'Event filter' }))
     await user.click(screen.getByRole('option', { name: /MC night/ }))
     await waitFor(() => expect(calls.some(c => c.url.endsWith('/drops?event_id=e1'))).toBe(true))
+  })
+})
+
+describe('Guests and pugs', () => {
+  it('shows a guest head counts and reserve counts instead of names', async () => {
+    const me = { id: 'c1', name: 'Thrall', class: 'Shaman', user_id: 'u1', role: 'Healer' }
+    detail = {
+      ...raid, guest_view: true,
+      attendance: [{ character: me, status: 'signed', note: null }],
+      reserves: [{ id: 'r1', event_id: 'e1', character: me, item, plus: 0, outcome: 'reserved', created_by: null, created_at: null }],
+      drops: [],
+      signups: { total: 3, tank: 1, healer: 1, dps: 1, none: 0, waitlist: 2, accepted: 1 },
+      reserve_counts: { i1: 3 },
+    }
+    renderAt('/wow-forever/loot/e1', false)
+    expect(await screen.findByText('3 signed up (1 tank, 1 healer, 1 dps), 2 on the waitlist.')).toBeInTheDocument()
+    expect(await screen.findByText('+ 2 others')).toBeInTheDocument()
+    // Nobody else is listed: no attendance section at all.
+    expect(screen.queryByText('Attendance')).not.toBeInTheDocument()
+  })
+
+  it('tags pugs on the event roster, puts guild members first and accepts only members in bulk', async () => {
+    const person = (id: string, name: string, over: Record<string, unknown>, at: string) =>
+      ({ character: { id, name, class: 'Mage', user_id: `u-${id}`, role: 'Ranged DPS', ...over }, status: 'signed', note: null, signed_at: at })
+    detail.attendance = [
+      person('g1', 'Pugsley', { guest: true, guild: 'Second Guild' }, '2099-11-01T10:00:00Z'),
+      person('m1', 'Jaina', {}, '2099-11-02T10:00:00Z'),
+      person('m2', 'Khadgar', {}, '2099-11-03T10:00:00Z'),
+    ]
+    renderAt('/wow-forever/events/e1', true)
+    const dps = await screen.findByRole('group', { name: 'Ranged DPS' })
+    // The pug signed up first but is listed after the guild members.
+    expect(dps.textContent!.indexOf('Jaina')).toBeLessThan(dps.textContent!.indexOf('Pugsley'))
+    expect(within(dps).getByText('PUG')).toBeInTheDocument()
+    expect(within(dps).getByText('<Second Guild>')).toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Accept all 2 guild members' }))
+    await waitFor(() => expect(calls.find(c => c.url.endsWith('/attendance') && c.method === 'PUT')?.body)
+      .toEqual({ entries: [{ character_id: 'm1', status: 'accepted' }, { character_id: 'm2', status: 'accepted' }] }))
+  })
+
+  it('copies the loot history as text for leadership only', async () => {
+    const thrall = { id: 'c1', name: 'Thrall', class: 'Shaman', user_id: 'u1' }
+    detail.drops = [
+      { id: 'd1', event: { id: 'e1', name: 'MC night', starts_at: raid.starts_at }, item, boss: { id: 'b1', name: 'Ragnaros' }, character: thrall, sr: true, plus: 20, created_at: null },
+      { id: 'd2', event: { id: 'e1', name: 'MC night', starts_at: raid.starts_at }, item, boss: null, character: null, sr: false, plus: 0, created_at: null },
+    ]
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    renderAt('/wow-forever/loot-history', false)
+    expect(await screen.findByText('2 drops')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Copy as text' })).not.toBeInTheDocument()
+    cleanup()
+
+    renderAt('/wow-forever/loot-history', true)
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy as text' }))
+    expect(await screen.findByText('Copied 2 drops.')).toBeInTheDocument()
+    expect(writeText).toHaveBeenCalledWith('2099-11-07 MC night | Sulfuras (Ragnaros) | Thrall | SR +20\n2099-11-07 MC night | Sulfuras | - | Disenchanted')
   })
 })
 

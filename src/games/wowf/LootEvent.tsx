@@ -8,7 +8,7 @@ import {
 } from './api'
 import { useWowfAccess } from './access'
 import { formatWhen } from './eventTime'
-import { CancelledBadge, CharacterName, CompositionLine, DropRow, ItemOptionLabel, KindBadge, LootTable, ReserveGroups, Spinner, StyleBadge } from './eventUi'
+import { CancelledBadge, CharacterName, CompositionLine, DropRow, ItemOptionLabel, KindBadge, LootTable, ReserveGroups, SignupCounts, Spinner, StyleBadge } from './eventUi'
 import { eventStyle } from './roster'
 import { SignupCard } from './SignupCard'
 
@@ -94,7 +94,7 @@ function Detail({ eventId }: { eventId: string }) {
           {formatWhen(event.starts_at)} &middot; {event.ruleset}{event.raid && <> &middot; {event.raid.name}</>} &middot; {event.reserve_limit} reserve{event.reserve_limit === 1 ? '' : 's'} per character
         </p>
         {event.notes && <p className="text-sm text-[#6b7280] whitespace-pre-wrap">{event.notes}</p>}
-        <CompositionLine data={event.data} attendance={event.attendance} />
+        {event.guest_view ? <SignupCounts signups={event.signups} /> : <CompositionLine data={event.data} attendance={event.attendance} />}
       </div>
 
       {error && <p className="text-sm text-red-400">{error}</p>}
@@ -149,7 +149,7 @@ function Detail({ eventId }: { eventId: string }) {
         <h3 className="forge-label">{raid ? 'Loot' : 'All reserves'}</h3>
         {raid && <p className="text-xs text-[#4b5563]">+X is the SR+ bonus: +10 per attended run of this raid with the same reserve kept. Items nobody reserved are a free roll.</p>}
         {raid
-          ? <LootTable bosses={raid.bosses} reserves={event.reserves} renderActions={removeAction} />
+          ? <LootTable bosses={raid.bosses} reserves={event.reserves} renderActions={removeAction} counts={event.reserve_counts} />
           : <ReserveGroups reserves={event.reserves} renderActions={removeAction} />}
       </section>
 
@@ -162,7 +162,7 @@ function Detail({ eventId }: { eventId: string }) {
         </section>
       )}
 
-      <section className="space-y-3">
+      {!event.guest_view && <section className="space-y-3">
         <h3 className="forge-label">Attendance</h3>
         <div className="forge-card py-3 space-y-1">
           {event.attendance.length === 0 && <p className="text-sm text-[#6b7280]">Nobody signed up yet.</p>}
@@ -174,7 +174,7 @@ function Detail({ eventId }: { eventId: string }) {
             </div>
           ))}
         </div>
-      </section>
+      </section>}
     </div>
   )
 }

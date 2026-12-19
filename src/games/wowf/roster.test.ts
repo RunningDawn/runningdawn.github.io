@@ -65,10 +65,12 @@ describe('roster helpers', () => {
     expect(c).toMatchObject({ mainSpec: 'Enhancement', secondSpec: '', professions: ['Mining', 'Skinning'], main: true })
     expect(toApi(c, c.updatedAt)).toEqual({
       name: 'Thrall', faction: 'Horde', race: 'Orc', class: 'Shaman', ruleset: 'PvP', level: 60,
-      main_spec: 'Enhancement', off_spec: null, professions: ['Mining', 'Skinning'], is_main: true,
+      main_spec: 'Enhancement', off_spec: null, professions: ['Mining', 'Skinning'], is_main: true, data: {},
       base_updated_at: '2026-10-29T10:00:00+00:00',
     })
     expect('base_updated_at' in toApi(c)).toBe(false)
+    // A guest's typed guild rides in `data` both ways.
+    expect(toApi({ ...c, guild: ' Second Guild ' }).data).toEqual({ guild: 'Second Guild' })
     expect(fromApi({ id: 'b', user_id: 'u1', name: 'Alt', faction: 'Horde', race: 'Orc', class: 'Mage', ruleset: 'PvP', level: 1, main_spec: null, off_spec: null, role: null, professions: [], is_main: false, position: 1, data: {}, updated_at: null }).main).toBe(false)
   })
 

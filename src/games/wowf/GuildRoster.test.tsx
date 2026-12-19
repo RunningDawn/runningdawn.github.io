@@ -48,7 +48,7 @@ beforeEach(() => {
       row({ id: 'c', user_id: 'u2', name: 'Jaina Proudmoore', faction: 'Alliance', race: 'Human', class: 'Mage', ruleset: 'PvE', main_spec: 'Frost', professions: [] }),
     ] }),
     entry({ user_id: 'u3', username: 'Gone', discord_username: 'gone', is_member: false, has_role: false, characters: [
-      row({ id: 'd', user_id: 'u3', name: 'Ghost Walker', race: 'Undead', class: 'Rogue', main_spec: null, professions: [] }),
+      row({ id: 'd', user_id: 'u3', name: 'Ghost Walker', race: 'Undead', class: 'Rogue', main_spec: null, professions: [], data: { guild: 'Second Guild' } }),
     ] }),
     entry({ user_id: 'u4', username: 'Newbie', discord_username: 'newbie' }),
     entry({ user_id: null, username: 'Pickup players', discord_username: null, is_member: false, has_role: false, characters: [
@@ -118,7 +118,12 @@ describe('GuildRoster', () => {
     renderPage(true)
     expect(await screen.findByText('Thrall Hellscream')).toBeInTheDocument()
     expect(screen.getByText('Jaina Proudmoore')).toBeInTheDocument()
-    expect(screen.getByText(/No WoW guild role but still on the roster: Gone/)).toBeInTheDocument()
+    // Accounts without the guild role are guests; a guild is only ever claimed by the Discord role.
+    expect(screen.getByText(/no WoW guild role. on the roster: Gone/)).toBeInTheDocument()
+    expect(screen.getAllByText('Running Dawn ✓')).toHaveLength(3)
+    expect(screen.getByText('guest')).toBeInTheDocument()
+    expect(screen.getByText('Second Guild')).toBeInTheDocument()
+    expect(screen.getByText('self-reported')).toBeInTheDocument()
     expect(screen.getByText(/Registered without characters: Newbie/)).toBeInTheDocument()
     expect(screen.getAllByText(/jakob · Jak/)).toHaveLength(2)
     expect(screen.getByText(/5 of 5 characters · 4 members/)).toBeInTheDocument()

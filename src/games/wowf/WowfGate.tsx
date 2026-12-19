@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import { useWowfAccess } from './access'
 
-export function WowfGate({ children }: { children: ReactNode }) {
+// `guests` lets any logged-in account through (pages open to people outside the guild).
+export function WowfGate({ children, guests = false }: { children: ReactNode; guests?: boolean }) {
   const { loading, isAuthenticated, member, role, username, login } = useWowfAccess()
 
   if (loading) {
@@ -29,6 +30,8 @@ export function WowfGate({ children }: { children: ReactNode }) {
       </div>
     )
   }
+
+  if (guests) return <>{children}</>
 
   const denied: string[] = []
   if (!member) denied.push('Not a Running Dawn guild member.')

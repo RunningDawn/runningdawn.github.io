@@ -5,7 +5,8 @@ import { TimezoneSelect } from './TimezoneSelect'
 import { announceTz, browserTz, isoDate, utcMonday } from './weekTime'
 
 export function WowfSettings() {
-  const { ok } = useWowfAccess()
+  const { ok: member, guest } = useWowfAccess()
+  const ok = member || guest
   const [tz, setTz] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
