@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { signUp, withdraw, type ApiEventDetail } from './api'
+import { signUp, withdraw, type ApiBoss, type ApiEventDetail, type ApiItem } from './api'
 import { SpecPills } from './eventUi'
+import { ReservePicks } from './ReservePicks'
 import { MAX_LEVEL, capFull, eventCaps, roleFor } from './roster'
 
 const AREA = 'bg-[#1a1d27] border border-[#2a2d3a] text-[#e2e4ed] rounded px-3 py-1.5 text-sm w-full focus:outline-none focus:border-[#c4af64] placeholder-[#6b7280]'
@@ -13,14 +14,18 @@ interface Props {
   // Its class and its specs (main first); with two, they pick which one they come as.
   cls?: string
   specs?: string[]
+  // The raid's loot when the page already has it, for the reserve picker.
+  bosses?: ApiBoss[]
   onChanged: () => void | Promise<void>
 }
 
 // Sign-up status and actions for one character on one event. Mount with key={charId} so drafts reset.
-export function SignupCard({ event, charId, level, cls = '', specs = [], onChanged }: Props) {
+export function SignupCard({ event, charId, level, cls = '', specs = [], bosses, onChanged }: Props) {
   const [note, setNote] = useState('')
   const [reason, setReason] = useState('')
   const [spec, setSpec] = useState(specs[0] ?? '')
+  // Reserves chosen on the form; null until the picker has loaded (the server then copies presets).
+  const [picks, setPicks] = useState<ApiItem[] | null>(null)
   const [leaving, setLeaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -52,12 +57,12 @@ export function SignupCard({ event, charId, level, cls = '', specs = [], onChang
 
   async function doSignUp() {
     setError(null)
-    const res = await signUp(event.id, charId!, note.trim() || null, specs.length > 1 ? spec : undefined)
+    const res = await signUp(event.id, charId!, note.trim() || null, specs.length > 1 ? spec : undefined, picks?.map(i => i.id))
     if (res.status !== 'ok') { setError(`Signing up failed: ${res.message}`); return }
     const n = res.payload.added
     const out = res.payload.left_out ?? []
     const listed = res.payload.attendance?.find(a => a.character.id === charId)?.status === 'waitlist'
-    const copied = n > 0 ? ` ${n} preset reserve${n === 1 ? '' : 's'} copied in.` : ''
+    const copied = n > 0 ? ` ${n} ${picks ? '' : 'preset '}reserve${n === 1 ? '' : 's'} ${picks ? 'placed' : 'copied in'}.` : ''
     const skipped = out.length > 0 ? ` This raid allows ${event.reserve_limit} per character, so these were left out: ${out.join(', ')}.` : ''
     setNotice(listed ? 'That spot is full, so you are on the waitlist.' : `Signed up.${copied}${skipped}`)
     setNote('')
@@ -101,6 +106,9 @@ export function SignupCard({ event, charId, level, cls = '', specs = [], onChang
       {!closed && !signed && !tooLow && (
         <div className="flex gap-3 items-end flex-wrap">
           {specs.length > 1 && <SpecPills label="Come as" specs={specs} value={spec} onPick={setSpec} text={withRole} className="basis-full" />}
+          {charId && event.kind === 'raid' && event.raid_id && event.reserve_limit > 0 && (
+            <ReservePicks eventId={event.id} raidId={event.raid_id} charId={charId} spec={specs.length > 1 ? spec : undefined} limit={event.reserve_limit} myClass={cls} bosses={bosses} value={picks} onChange={setPicks} />
+          )}
           <label className="flex flex-col gap-1 flex-1 min-w-48"><span className="forge-label">Note (optional)</span>
             <textarea aria-label="Sign-up note" value={note} onChange={e => setNote(e.target.value)} rows={2} maxLength={500} placeholder="Late by 10 min, bringing consumables..." className={AREA} />
           </label>

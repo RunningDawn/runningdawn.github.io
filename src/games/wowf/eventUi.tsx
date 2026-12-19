@@ -144,11 +144,13 @@ export function ItemThumb({ item }: { item: Pick<ApiItem, 'image_url' | 'name' |
 
 // The whole loot list by boss: who reserved each item and their +X, or a free roll.
 // `counts` (reserves per item id) is the guest view: `reserves` then holds only their own.
-export function LootTable({ bosses, reserves, renderActions, counts }: {
+// Each boss is folded shut until opened; `mine` (a character id) marks the bosses that character reserved from.
+export function LootTable({ bosses, reserves, renderActions, counts, mine }: {
   bosses: ApiBoss[]
   reserves: ApiReserve[]
   renderActions?: (r: ApiReserve) => ReactNode
   counts?: Record<string, number>
+  mine?: string | null
 }) {
   const byItem = reserves.reduce<Record<string, ApiReserve[]>>((acc, r) => {
     (acc[r.item.id] ??= []).push(r)
@@ -158,9 +160,18 @@ export function LootTable({ bosses, reserves, renderActions, counts }: {
   if (ordered.length === 0) return <p className="text-sm text-[#6b7280]">No loot entered for this raid yet.</p>
   return (
     <>
-      {ordered.map(b => (
-        <div key={b.id} className="forge-card py-3 space-y-2">
-          <h4 className="text-sm font-semibold text-[#c4af64]">{b.name}</h4>
+      {ordered.map(b => {
+        const reserved = b.items.reduce((n, i) => n + (counts?.[i.id] ?? byItem[i.id]?.length ?? 0), 0)
+        const yours = b.items.filter(i => byItem[i.id]?.some(r => r.character.id === mine)).length
+        return (
+        <details key={b.id} className="forge-card py-3 group">
+          <summary className="flex items-baseline gap-3 cursor-pointer list-none text-sm">
+            <span className="text-[#6b7280] group-open:rotate-90 transition-transform">&#9656;</span>
+            <h4 className="font-semibold text-[#c4af64]">{b.name}</h4>
+            <span className="text-xs text-[#6b7280]">{b.items.length} item{b.items.length === 1 ? '' : 's'}{reserved > 0 && `, ${reserved} reserve${reserved === 1 ? '' : 's'}`}</span>
+            {yours > 0 && <span className="text-xs text-[#c4af64]">{yours} yours</span>}
+          </summary>
+          <div className="space-y-2 pt-3">
           {b.items.map(i => {
             const rs = byItem[i.id] ?? []
             const others = (counts?.[i.id] ?? rs.length) - rs.length
@@ -190,8 +201,10 @@ export function LootTable({ bosses, reserves, renderActions, counts }: {
               </div>
             )
           })}
-        </div>
-      ))}
+          </div>
+        </details>
+        )
+      })}
     </>
   )
 }

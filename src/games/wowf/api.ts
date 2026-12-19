@@ -303,10 +303,22 @@ export function putPresets(characterId: string, itemIds: string[], spec?: string
   return forgeFetch<ApiItem[]>(`${BASE}/characters/${characterId}/reserves`, { method: 'PUT', body: JSON.stringify({ item_ids: itemIds, ...(spec ? { spec } : {}) }) })
 }
 
-export function signUp(eventId: string, characterId: string, note: string | null, spec?: string) {
+// `itemIds` are the reserves chosen on the sign-up form; left out, the server copies the presets.
+export function signUp(eventId: string, characterId: string, note: string | null, spec?: string, itemIds?: string[]) {
   return forgeFetch<ApiEventDetail & { added: number; left_out?: string[] }>(`${BASE}/events/${eventId}/signup`, {
-    method: 'POST', body: JSON.stringify({ character_id: characterId, note, ...(spec ? { spec } : {}) }),
+    method: 'POST', body: JSON.stringify({ character_id: characterId, note, ...(spec ? { spec } : {}), ...(itemIds ? { item_ids: itemIds } : {}) }),
   })
+}
+
+// What the sign-up form offers a character: its reserves at the last run of this raid
+// (`plus` = the bonus each would carry here if kept) and its presets for the spec.
+export interface ApiSignupPicks {
+  last: { event: { id: string; name: string; starts_at: string }; items: (ApiItem & { plus: number; outcome: string })[] } | null
+  presets: ApiItem[]
+}
+
+export function getSignupPicks(eventId: string, characterId: string, spec?: string) {
+  return forgeFetch<ApiSignupPicks>(`${BASE}/events/${eventId}/picks?character_id=${characterId}${spec ? `&spec=${encodeURIComponent(spec)}` : ''}`)
 }
 
 export function withdraw(eventId: string, characterId: string, reason: string) {

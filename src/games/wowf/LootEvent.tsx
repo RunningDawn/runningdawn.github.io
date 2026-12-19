@@ -3,12 +3,13 @@ import { Link, useParams } from 'react-router'
 import { ConfirmButton } from '../../components/ConfirmButton'
 import { Select, type SelectOption } from '../../components/Select'
 import {
-  createReserve, deleteReserve, getEvent, itemGroups, listCharacters, listRaids,
+  bossNames, createReserve, deleteReserve, getEvent, itemGroups, listCharacters, listRaids,
   type ApiEventDetail, type ApiRaid, type ApiReserve, type ItemOption, type ReserveCharacter,
 } from './api'
 import { useWowfAccess } from './access'
 import { formatWhen } from './eventTime'
-import { CancelledBadge, CharacterName, CompositionLine, DropRow, ItemOptionLabel, KindBadge, LootTable, ReserveGroups, SignupCounts, Spinner, StyleBadge } from './eventUi'
+import { CancelledBadge, CharacterName, CompositionLine, DropRow, ItemOptionLabel, ItemThumb, KindBadge, LootTable, OutcomeTag, ReserveGroups, SignupCounts, Spinner, StyleBadge } from './eventUi'
+import { ItemTooltip } from './ItemTooltip'
 import { eventStyle } from './roster'
 import { SignupCard } from './SignupCard'
 
@@ -75,7 +76,7 @@ function Detail({ eventId }: { eventId: string }) {
   const used = (cid: string) => event.reserves.filter(r => r.character.id === cid).length
   const removeAction = (r: ApiReserve) => (
     myIds.has(r.character.id) && r.character.user_id === userId && open && ['signed', 'accepted'].includes(statusOf(r.character.id) ?? '') && r.outcome === 'reserved'
-      ? <ConfirmButton label="Remove" ariaLabel={`Remove reserve ${r.character.name} ${r.item.name}`} confirmPrompt="Remove?" onConfirm={() => run(() => deleteReserve(r.id), 'Removing the reserve')} className="text-xs text-[#4b5563] hover:text-red-400" />
+      ? <ConfirmButton label="Remove" ariaLabel={`Remove reserve ${r.character.name} ${r.item.name}`} confirmPrompt={r.plus > 0 ? `Give up its +${r.plus}?` : 'Remove?'} onConfirm={() => run(() => deleteReserve(r.id), 'Removing the reserve')} className="text-xs text-[#4b5563] hover:text-red-400" />
       : null
   )
 
@@ -108,13 +109,27 @@ function Detail({ eventId }: { eventId: string }) {
             <label className="flex flex-col gap-1 md:w-64"><span className="forge-label">Character</span>
               <Select aria-label="Character" options={charOpts} placeholder="Character" value={charOpts.find(o => o.value === charId) ?? null} onChange={o => setPicked(o?.value ?? null)} />
             </label>
-            <SignupCard key={charId ?? ''} event={event} charId={charId} level={characters.find(c => c.id === charId)?.level} cls={myClass} specs={characters.find(c => c.id === charId)?.specs} onChanged={reload} />
+            <SignupCard key={charId ?? ''} event={event} charId={charId} level={characters.find(c => c.id === charId)?.level} cls={myClass} specs={characters.find(c => c.id === charId)?.specs} bosses={raid?.bosses} onChanged={reload} />
           </div>
         )}
       </section>
 
       <section className="space-y-3">
-        <h3 className="forge-label">Your reserves</h3>
+        <h3 className="forge-label">Your reserves{signed && event.reserve_limit > 0 && <span className="ml-2 normal-case tracking-normal text-[#6b7280]">{used(charId!)}/{event.reserve_limit}</span>}</h3>
+        {signed && event.reserves.some(r => r.character.id === charId) && (
+          <div className="forge-card py-3 space-y-2">
+            {event.reserves.filter(r => r.character.id === charId).map(r => (
+              <div key={r.id} className="flex items-center gap-2 text-sm">
+                <ItemThumb item={r.item} />
+                <span className="min-w-0 truncate text-[#e2e4ed]"><ItemTooltip item={r.item}>{r.item.name}</ItemTooltip>{r.item.bosses.length > 0 && <span className="text-xs text-[#6b7280]"> · {bossNames(r.item)}</span>}</span>
+                <span className="text-xs text-[#c4af64] shrink-0">+{r.plus}</span>
+                {r.outcome !== 'reserved' && <OutcomeTag outcome={r.outcome} />}
+                <span className="ml-auto shrink-0">{removeAction(r)}</span>
+              </div>
+            ))}
+          </div>
+        )}
+        {signed && open && !recorded && event.raid_id && !event.reserves.some(r => r.character.id === charId) && <p className="text-sm text-[#6b7280]">Nothing reserved yet. Pick an item below.</p>}
         {(!open || recorded) && characters.length > 0 && <p className="text-sm text-[#6b7280]">{event.locked ? 'Reserves are locked for this raid.' : started ? 'This raid has started; ask leadership to change reserves.' : recorded ? 'Leadership recorded your attendance; ask them to change reserves.' : 'No reserves for this raid.'}</p>}
         {open && !recorded && characters.length > 0 && !signed && <p className="text-sm text-[#6b7280]">{waiting ? 'You are on the waitlist; reserves open once leadership pulls you in.' : 'Sign up above to place reserves.'}</p>}
         {open && !recorded && characters.length > 0 && signed && !event.raid_id && <p className="text-sm text-[#6b7280]">This event has no raid attached, so there is no loot list.</p>}
@@ -146,10 +161,10 @@ function Detail({ eventId }: { eventId: string }) {
       </section>
 
       <section className="space-y-3">
-        <h3 className="forge-label">{raid ? 'Loot' : 'All reserves'}</h3>
-        {raid && <p className="text-xs text-[#4b5563]">+X is the SR+ bonus: +10 per attended run of this raid with the same reserve kept. Items nobody reserved are a free roll.</p>}
+        <h3 className="forge-label">{raid ? 'All loot and reserves' : 'All reserves'}</h3>
+        {raid && <p className="text-xs text-[#4b5563]">Open a boss to see its loot and who reserved what. +X is the SR+ bonus: +10 per attended run of this raid with the same reserve kept. Items nobody reserved are a free roll.</p>}
         {raid
-          ? <LootTable bosses={raid.bosses} reserves={event.reserves} renderActions={removeAction} counts={event.reserve_counts} />
+          ? <LootTable bosses={raid.bosses} reserves={event.reserves} counts={event.reserve_counts} mine={charId} />
           : <ReserveGroups reserves={event.reserves} renderActions={removeAction} />}
       </section>
 

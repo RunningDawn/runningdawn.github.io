@@ -59,9 +59,11 @@ let audit: ApiAudit[]
 const calls: { method: string; url: string; body?: Record<string, unknown> }[] = []
 
 let leftOut: string[] = []
+let picks: unknown = null
 beforeEach(() => {
   calls.length = 0
   leftOut = []
+  picks = null
   listed = [raid, pvp]
   detail = { ...raid, reserves: [], attendance: [], drops: [] }
   raids = [{
@@ -121,6 +123,7 @@ beforeEach(() => {
       }
       return Promise.resolve(ok({ applied: body.entries.length, attendance: detail.attendance }))
     }
+    if (path.endsWith('/events/e1/picks')) return Promise.resolve(ok(picks))
     if (path.endsWith('/events/e1/signup')) {
       detail.attendance = detail.attendance.filter(a => a.character.id !== 'c1')
       detail.attendance.push({ character: { id: 'c1', name: 'Thrall', class: 'Shaman', user_id: 'u1', spec: body.spec ?? mine.main_spec, specs: [mine.main_spec, mine.off_spec].filter((x): x is string => !!x) }, status: 'signed', note: body.note })
@@ -302,7 +305,8 @@ describe('Loot (members)', () => {
     expect(await screen.findAllByText('Ragnaros')).toHaveLength(3)
     await user.click(screen.getByRole('option', { name: /Sulfuras/ }))
     await user.click(screen.getByRole('button', { name: 'Reserve' }))
-    expect(await screen.findByText('+1')).toBeInTheDocument()
+    // Once in their own list, once under the boss.
+    expect(await screen.findAllByText('+1')).toHaveLength(2)
     expect(calls.find(c => c.url.endsWith('/events/e1/reserves'))!.body).toEqual({ character_id: 'c1', item_id: 'i1' })
 
     await user.click(screen.getByRole('button', { name: 'Leave this raid' }))
@@ -312,6 +316,49 @@ describe('Loot (members)', () => {
     expect(await screen.findByText('Left this raid')).toBeInTheDocument()
     expect(calls.find(c => c.url.endsWith('/events/e1/withdraw'))!.body).toEqual({ character_id: 'c1', reason: 'sick' })
     expect(screen.getByText('withdrawn')).toBeInTheDocument()
+  })
+})
+
+describe('Reserves on sign-up', () => {
+  it('offers the reserves from last time, warns what a swap gives up, and signs up with the choice', async () => {
+    const user = userEvent.setup()
+    const other: ApiItem = { ...item, id: 'i2', name: 'Onslaught Girdle' }
+    raids[0].bosses[0].items = [item, other]
+    picks = { last: { event: { id: 'e0', name: 'MC last week', starts_at: '2099-10-31T20:00:00Z' }, items: [{ ...item, plus: 20, outcome: 'reserved' }] }, presets: [other] }
+    renderAt('/wow-forever/loot/e1', false)
+    const box = within(await screen.findByRole('group', { name: 'Reserves for this raid' }))
+    expect(box.getByText(/Last time \(MC last week/)).toBeInTheDocument()
+    expect(box.getByText('1/2')).toBeInTheDocument()
+    expect(box.getByText('+20')).toBeInTheDocument()
+    expect(box.queryByRole('alert')).not.toBeInTheDocument()
+
+    await user.click(box.getByRole('button', { name: 'Swap out Sulfuras' }))
+    expect(box.getByRole('alert')).toHaveTextContent('Swapping out Sulfuras gives up its +20 roll bonus.')
+    await user.click(box.getByRole('button', { name: 'Use my presets' }))
+    expect(box.getByRole('button', { name: 'Swap out Onslaught Girdle' })).toBeInTheDocument()
+    await user.click(box.getByRole('button', { name: 'Keep Sulfuras' }))
+    expect(box.queryByRole('alert')).not.toBeInTheDocument()
+    expect(box.getByText('2/2')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Sign up' }))
+    expect(await screen.findByText('Signed up')).toBeInTheDocument()
+    expect(calls.find(c => c.url.endsWith('/events/e1/signup'))!.body).toEqual({ character_id: 'c1', note: null, item_ids: ['i2', 'i1'] })
+  })
+
+  it('picks a different item from the raid loot and asks before giving up a bonus later', async () => {
+    const user = userEvent.setup()
+    picks = { last: null, presets: [] }
+    renderAt('/wow-forever/loot/e1', false)
+    const box = within(await screen.findByRole('group', { name: 'Reserves for this raid' }))
+    await user.click(await box.findByRole('combobox', { name: 'Add a reserve' }))
+    await user.click(screen.getByRole('option', { name: /Sulfuras/ }))
+    expect(box.getByRole('button', { name: 'Swap out Sulfuras' })).toBeInTheDocument()
+
+    detail.reserves = [{ id: 'r1', event_id: 'e1', character: { id: 'c1', name: 'Thrall', class: 'Shaman', user_id: 'u1' }, item, plus: 30, outcome: 'reserved', created_by: 'u1', created_at: null }]
+    await user.click(screen.getByRole('button', { name: 'Sign up' }))
+    await user.click(await screen.findByRole('button', { name: 'Remove reserve Thrall Sulfuras' }))
+    expect(screen.getByText('Give up its +30?')).toBeInTheDocument()
+    expect(screen.getByText('1 yours')).toBeInTheDocument()
   })
 })
 
