@@ -185,7 +185,7 @@ function Detail({ eventId }: { eventId: string }) {
         <div className="space-y-6 min-w-0">
           <section className="space-y-3">
             <h3 className="forge-label">{raid ? 'Raid loot' : 'Your reserves by item'}</h3>
-            {raid && <p className="text-xs text-[#6b7280]">Open a boss to see its loot. Reserves are blind: you only see your own. +X is the SR+ bonus: +10 each time you attend, the item drops and another reserver wins it. Swapping the reserve or winning it resets the bonus.</p>}
+            {raid && <p className="text-xs text-[#6b7280]">Open a boss to see its loot. Reserves are blind: you only see your own. +X is the SR+ bonus: +10 each time you attend, the item drops and someone else gets it. Swapping the reserve or winning it resets the bonus.</p>}
             {raid
               ? <LootTable bosses={raid.bosses} reserves={event.reserves} mine={charId} />
               : <ReserveGroups reserves={event.reserves} renderActions={removeAction} />}

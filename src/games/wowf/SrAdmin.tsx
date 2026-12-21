@@ -110,7 +110,7 @@ export function SrAdmin() {
     <div className="max-w-6xl space-y-6">
       <div>
         <h1 className="text-xl font-semibold text-[#e2e4ed]">SR+ Admin</h1>
-        <p className="text-sm text-[#6b7280]">Every reserve across the guild. Set outcomes after the loot drops; a win ends that character's streak (+10 per run where it dropped and went to another reserver) on the item.</p>
+        <p className="text-sm text-[#6b7280]">Every reserve across the guild. Set outcomes after the loot drops; a win ends that character's streak (+10 per attended run where it dropped and went to someone else) on the item.</p>
       </div>
         {leadership ? <Admin /> : <p className="text-sm text-red-400">This page is for WoW guild leadership.</p>}
     </div>

@@ -329,7 +329,8 @@ describe('Reserves on sign-up', () => {
     renderAt('/wow-forever/loot/e1', false)
     const box = within(await screen.findByRole('group', { name: 'Reserves for this raid' }))
     expect(box.getByText(/Last time \(MC last week/)).toBeInTheDocument()
-    expect(box.getByText('1/2')).toBeInTheDocument()
+    // Last time's reserve, and the free slot filled from the presets.
+    expect(box.getByText('2/2')).toBeInTheDocument()
     expect(box.getByText('+20')).toBeInTheDocument()
     expect(box.queryByRole('alert')).not.toBeInTheDocument()
 
