@@ -142,14 +142,13 @@ export function ItemThumb({ item }: { item: Pick<ApiItem, 'image_url' | 'name' |
 
 
 
-// The whole loot list by boss: who reserved each item and their +X, or a free roll.
-// `counts` (reserves per item id) is the guest view: `reserves` then holds only their own.
+// The raid's loot by boss, with the reserves the viewer is allowed to see marked on each item.
+// SR+ is blind, so for members that is only their own; nothing says how many others reserved.
 // Each boss is folded shut until opened; `mine` (a character id) marks the bosses that character reserved from.
-export function LootTable({ bosses, reserves, renderActions, counts, mine }: {
+export function LootTable({ bosses, reserves, renderActions, mine }: {
   bosses: ApiBoss[]
   reserves: ApiReserve[]
   renderActions?: (r: ApiReserve) => ReactNode
-  counts?: Record<string, number>
   mine?: string | null
 }) {
   const byItem = reserves.reduce<Record<string, ApiReserve[]>>((acc, r) => {
@@ -161,29 +160,25 @@ export function LootTable({ bosses, reserves, renderActions, counts, mine }: {
   return (
     <>
       {ordered.map(b => {
-        const reserved = b.items.reduce((n, i) => n + (counts?.[i.id] ?? byItem[i.id]?.length ?? 0), 0)
         const yours = b.items.filter(i => byItem[i.id]?.some(r => r.character.id === mine)).length
         return (
         <details key={b.id} className="forge-card py-3 group">
           <summary className="flex items-baseline gap-3 cursor-pointer list-none text-sm">
             <span className="text-[#6b7280] group-open:rotate-90 transition-transform">&#9656;</span>
             <h4 className="font-semibold text-[#c4af64]">{b.name}</h4>
-            <span className="text-xs text-[#6b7280]">{b.items.length} item{b.items.length === 1 ? '' : 's'}{reserved > 0 && `, ${reserved} reserve${reserved === 1 ? '' : 's'}`}</span>
+            <span className="text-xs text-[#6b7280]">{b.items.length} item{b.items.length === 1 ? '' : 's'}</span>
             {yours > 0 && <span className="text-xs text-[#c4af64]">{yours} yours</span>}
           </summary>
           <div className="space-y-2 pt-3">
           {b.items.map(i => {
             const rs = byItem[i.id] ?? []
-            const others = (counts?.[i.id] ?? rs.length) - rs.length
             return (
               <div key={i.id} className="flex items-start gap-2">
                 <ItemThumb item={i} />
                 <div className="flex-1 min-w-0 space-y-0.5">
                   <p className="flex items-center gap-2 text-sm text-[#e2e4ed]"><ItemTooltip item={i}>{i.name}</ItemTooltip><ClassBadges classes={i.recommended_classes} />{i.hard_reserved && <HardReserveBadge note={i.hard_reserve_note} />}</p>
-                  {i.hard_reserved
+                  {i.hard_reserved || rs.length === 0
                     ? null
-                    : rs.length === 0 && others <= 0
-                    ? <p className="text-xs text-[#4b5563]">Free roll</p>
                     : (
                       <div className="flex flex-wrap gap-x-4 gap-y-1">
                         {rs.map(r => (
@@ -194,7 +189,6 @@ export function LootTable({ bosses, reserves, renderActions, counts, mine }: {
                             {renderActions?.(r)}
                           </span>
                         ))}
-                        {others > 0 && <span className="text-xs text-[#9ca3af]">{rs.length > 0 ? `+ ${others} other${others === 1 ? '' : 's'}` : `${others} reserved`}</span>}
                       </div>
                     )}
                 </div>

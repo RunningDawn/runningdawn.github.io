@@ -301,8 +301,9 @@ describe('Loot (members)', () => {
     expect(screen.getByText('Waiting for leadership to accept you.')).toBeInTheDocument()
 
     await user.click(screen.getByRole('combobox', { name: 'Item' }))
-    expect(await screen.findByText('Free roll')).toBeInTheDocument()
     expect(await screen.findAllByText('Ragnaros')).toHaveLength(3)
+    // Blind: nothing says whether anyone else reserved an item.
+    expect(screen.queryByText('Free roll')).not.toBeInTheDocument()
     await user.click(screen.getByRole('option', { name: /Sulfuras/ }))
     await user.click(screen.getByRole('button', { name: 'Reserve' }))
     // Once in their own list, once under the boss.
@@ -685,7 +686,7 @@ describe('Loot drops', () => {
 })
 
 describe('Guests and pugs', () => {
-  it('shows a guest head counts and reserve counts instead of names', async () => {
+  it('shows a guest head counts instead of names, and only their own reserve', async () => {
     const me = { id: 'c1', name: 'Thrall', class: 'Shaman', user_id: 'u1', role: 'Healer' }
     detail = {
       ...raid, guest_view: true,
@@ -693,11 +694,10 @@ describe('Guests and pugs', () => {
       reserves: [{ id: 'r1', event_id: 'e1', character: me, item, plus: 0, outcome: 'reserved', created_by: null, created_at: null }],
       drops: [],
       signups: { total: 3, tank: 1, healer: 1, dps: 1, none: 0, waitlist: 2, accepted: 1 },
-      reserve_counts: { i1: 3 },
     }
     renderAt('/wow-forever/loot/e1', false)
     expect(await screen.findByText('3 signed up (1 tank, 1 healer, 1 dps), 2 on the waitlist.')).toBeInTheDocument()
-    expect(await screen.findByText('+ 2 others')).toBeInTheDocument()
+    expect(screen.queryByText(/other|reserved$/)).not.toBeInTheDocument()
     // Nobody else is listed: no attendance section at all.
     expect(screen.queryByText('Attendance')).not.toBeInTheDocument()
   })

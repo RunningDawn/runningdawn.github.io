@@ -240,9 +240,9 @@ export interface ApiEventDetail extends ApiEvent {
   attendance: ApiAttendance[]
   drops: ApiDrop[]
   adjustments?: ApiAdjustment[]
-  // Guests get their own rows only, with head counts (`signups`) and reserves per item instead.
+  // SR+ is blind: outside leadership, `reserves` holds only the viewer's own.
+  // Guests also get their own attendance row only, with head counts (`signups`) instead.
   guest_view?: boolean
-  reserve_counts?: Record<string, number>
 }
 
 export interface ApiHistoryEntry {

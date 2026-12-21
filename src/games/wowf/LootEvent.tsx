@@ -13,7 +13,7 @@ import { ItemTooltip } from './ItemTooltip'
 import { eventStyle } from './roster'
 import { SignupCard } from './SignupCard'
 
-// Member view of one raid: sign up, own reserves in, everyone's reserves and attendance read-only.
+// Member view of one raid: sign up, own reserves (SR+ is blind, nobody else's show), the loot list, attendance read-only.
 function Detail({ eventId }: { eventId: string }) {
   const { userId } = useWowfAccess()
   const [event, setEvent] = useState<ApiEventDetail | null>(null)
@@ -74,6 +74,10 @@ function Detail({ eventId }: { eventId: string }) {
   const statusOf = (cid: string) => event.attendance.find(a => a.character.id === cid)?.status
   const recorded = signed && !['signed', 'accepted'].includes(mine!.status)
   const used = (cid: string) => event.reserves.filter(r => r.character.id === cid).length
+  const myReserves = event.reserves.filter(r => r.character.id === charId)
+  const full = myReserves.length >= event.reserve_limit
+  // The character can still change its own reserves here.
+  const canEdit = open && !recorded && signed && !!event.raid_id
   const removeAction = (r: ApiReserve) => (
     myIds.has(r.character.id) && r.character.user_id === userId && open && ['signed', 'accepted'].includes(statusOf(r.character.id) ?? '') && r.outcome === 'reserved'
       ? <ConfirmButton label="Remove" ariaLabel={`Remove reserve ${r.character.name} ${r.item.name}`} confirmPrompt={r.plus > 0 ? `Give up its +${r.plus}?` : 'Remove?'} onConfirm={() => run(() => deleteReserve(r.id), 'Removing the reserve')} className="text-xs text-[#4b5563] hover:text-red-400" />
@@ -101,95 +105,102 @@ function Detail({ eventId }: { eventId: string }) {
       {error && <p className="text-sm text-red-400">{error}</p>}
       {notice && <p className="text-sm text-[#c4af64]">{notice}</p>}
 
-      <section className="space-y-3">
-        <h3 className="forge-label">Sign up</h3>
-        {characters.length === 0 && <p className="text-sm text-[#6b7280]">{allChars.length ? `None of your characters are on ${event.ruleset}.` : 'Add a character on the Character Roster first.'}</p>}
-        {characters.length > 0 && (
-          <div className="forge-card space-y-3">
-            <label className="flex flex-col gap-1 md:w-64"><span className="forge-label">Character</span>
-              <Select aria-label="Character" options={charOpts} placeholder="Character" value={charOpts.find(o => o.value === charId) ?? null} onChange={o => setPicked(o?.value ?? null)} />
-            </label>
-            <SignupCard key={charId ?? ''} event={event} charId={charId} level={characters.find(c => c.id === charId)?.level} cls={myClass} specs={characters.find(c => c.id === charId)?.specs} bosses={raid?.bosses} onChanged={reload} />
-          </div>
-        )}
-      </section>
-
-      <section className="space-y-3">
-        <h3 className="forge-label">Your reserves{signed && event.reserve_limit > 0 && <span className="ml-2 normal-case tracking-normal text-[#6b7280]">{used(charId!)}/{event.reserve_limit}</span>}</h3>
-        {signed && event.reserves.some(r => r.character.id === charId) && (
-          <div className="forge-card py-3 space-y-2">
-            {event.reserves.filter(r => r.character.id === charId).map(r => (
-              <div key={r.id} className="flex items-center gap-2 text-sm">
-                <ItemThumb item={r.item} />
-                <span className="min-w-0 truncate text-[#e2e4ed]"><ItemTooltip item={r.item}>{r.item.name}</ItemTooltip>{r.item.bosses.length > 0 && <span className="text-xs text-[#6b7280]"> · {bossNames(r.item)}</span>}</span>
-                <span className="text-xs text-[#c4af64] shrink-0">+{r.plus}</span>
-                {r.outcome !== 'reserved' && <OutcomeTag outcome={r.outcome} />}
-                <span className="ml-auto shrink-0">{removeAction(r)}</span>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+        <div className="space-y-6 min-w-0">
+          <section className="space-y-3">
+            <h3 className="forge-label">Sign up</h3>
+            {characters.length === 0 && <p className="text-sm text-[#6b7280]">{allChars.length ? `None of your characters are on ${event.ruleset}.` : 'Add a character on the Character Roster first.'}</p>}
+            {characters.length > 0 && (
+              <div className="forge-card space-y-3">
+                <label className="flex flex-col gap-1 md:w-64"><span className="forge-label">Character</span>
+                  <Select aria-label="Character" options={charOpts} placeholder="Character" value={charOpts.find(o => o.value === charId) ?? null} onChange={o => setPicked(o?.value ?? null)} />
+                </label>
+                <SignupCard key={charId ?? ''} event={event} charId={charId} level={characters.find(c => c.id === charId)?.level} cls={myClass} specs={characters.find(c => c.id === charId)?.specs} bosses={raid?.bosses} onChanged={reload} />
               </div>
-            ))}
-          </div>
-        )}
-        {signed && open && !recorded && event.raid_id && !event.reserves.some(r => r.character.id === charId) && <p className="text-sm text-[#6b7280]">Nothing reserved yet. Pick an item below.</p>}
-        {(!open || recorded) && characters.length > 0 && <p className="text-sm text-[#6b7280]">{event.locked ? 'Reserves are locked for this raid.' : started ? 'This raid has started; ask leadership to change reserves.' : recorded ? 'Leadership recorded your attendance; ask them to change reserves.' : 'No reserves for this raid.'}</p>}
-        {open && !recorded && characters.length > 0 && !signed && <p className="text-sm text-[#6b7280]">{waiting ? 'You are on the waitlist; reserves open once leadership pulls you in.' : 'Sign up above to place reserves.'}</p>}
-        {open && !recorded && characters.length > 0 && signed && !event.raid_id && <p className="text-sm text-[#6b7280]">This event has no raid attached, so there is no loot list.</p>}
-        {open && !recorded && characters.length > 0 && signed && event.raid_id && (
-          <div className="forge-card space-y-3">
-            <div className="grid grid-cols-1 md:grid-cols-[1.4fr_auto] gap-3 items-end">
-              <label className="flex flex-col gap-1"><span className="forge-label">Item</span>
-                <Select<false>
-                  aria-label="Item"
-                  options={groups as unknown as SelectOption[]}
-                  placeholder={allOptions.length ? 'Item' : 'No loot entered for this raid yet'}
-                  isSearchable
-                  isOptionDisabled={o => (o as ItemOption).hardReserved || event.reserves.some(r => r.character.id === charId && r.item.id === o.value)}
-                  value={allOptions.find(o => o.value === itemId) ?? null}
-                  onChange={o => setItemId(o?.value ?? null)}
-                  formatOptionLabel={o => <ItemOptionLabel option={o as ItemOption} myClass={myClass} />}
-                />
-              </label>
-              <button type="button" disabled={!charId || !itemId || used(charId) >= event.reserve_limit} title={charId && used(charId) >= event.reserve_limit ? 'Reserve limit reached' : undefined}
-                className="forge-btn-active cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                onClick={() => { run(() => createReserve(event.id, charId!, itemId!), 'Reserving'); setItemId(null) }}>
-                Reserve
-              </button>
-            </div>
-            {charId && used(charId) >= event.reserve_limit && <p className="text-xs text-[#9ca3af]">All {event.reserve_limit} reserves used; remove one to pick something else.</p>}
-            <p className="text-[10px] text-[#4b5563]">Signing up copies your preset reserves; adjust them here for this raid only.{myClass && ' Items recommended for your class are outlined in gold.'}</p>
-          </div>
-        )}
-      </section>
+            )}
+          </section>
 
-      <section className="space-y-3">
-        <h3 className="forge-label">{raid ? 'All loot and reserves' : 'All reserves'}</h3>
-        {raid && <p className="text-xs text-[#4b5563]">Open a boss to see its loot and who reserved what. +X is the SR+ bonus: +10 per attended run of this raid with the same reserve kept. Items nobody reserved are a free roll.</p>}
-        {raid
-          ? <LootTable bosses={raid.bosses} reserves={event.reserves} counts={event.reserve_counts} mine={charId} />
-          : <ReserveGroups reserves={event.reserves} renderActions={removeAction} />}
-      </section>
+          {characters.length > 0 && (
+            <section className="space-y-3">
+              <h3 className="forge-label">Your reserves{signed && event.reserve_limit > 0 && <span className="ml-2 normal-case tracking-normal text-[#6b7280]">{used(charId!)}/{event.reserve_limit}</span>}</h3>
+              <div className="forge-card space-y-3">
+                {myReserves.map(r => (
+                  <div key={r.id} className="flex items-center gap-2 text-sm">
+                    <ItemThumb item={r.item} />
+                    <span className="min-w-0 truncate text-[#e2e4ed]"><ItemTooltip item={r.item}>{r.item.name}</ItemTooltip>{r.item.bosses.length > 0 && <span className="text-xs text-[#6b7280]"> · {bossNames(r.item)}</span>}</span>
+                    <span className="text-xs text-[#c4af64] shrink-0">+{r.plus}</span>
+                    {r.outcome !== 'reserved' && <OutcomeTag outcome={r.outcome} />}
+                    <span className="ml-auto shrink-0">{removeAction(r)}</span>
+                  </div>
+                ))}
+                {canEdit && myReserves.length === 0 && <p className="text-sm text-[#6b7280]">Nothing reserved yet. Pick an item below.</p>}
+                {(!open || recorded) && <p className="text-sm text-[#6b7280]">{event.locked ? 'Reserves are locked for this raid.' : started ? 'This raid has started; ask leadership to change reserves.' : recorded ? 'Leadership recorded your attendance; ask them to change reserves.' : 'No reserves for this raid.'}</p>}
+                {open && !recorded && !signed && <p className="text-sm text-[#6b7280]">{waiting ? 'You are on the waitlist; reserves open once leadership pulls you in.' : 'Sign up above to place reserves.'}</p>}
+                {open && !recorded && signed && !event.raid_id && <p className="text-sm text-[#6b7280]">This event has no raid attached, so there is no loot list.</p>}
+                {canEdit && (
+                  <div className={`space-y-2 ${myReserves.length > 0 ? 'border-t border-[#2a2d3a] pt-3' : ''}`}>
+                    <div className="grid grid-cols-[1fr_auto] gap-3 items-end">
+                      <label className="flex flex-col gap-1 min-w-0"><span className="forge-label">Add an item</span>
+                        <Select<false>
+                          aria-label="Item"
+                          options={groups as unknown as SelectOption[]}
+                          placeholder={allOptions.length ? 'Item' : 'No loot entered for this raid yet'}
+                          isSearchable
+                          isOptionDisabled={o => (o as ItemOption).hardReserved || event.reserves.some(r => r.character.id === charId && r.item.id === o.value)}
+                          value={allOptions.find(o => o.value === itemId) ?? null}
+                          onChange={o => setItemId(o?.value ?? null)}
+                          formatOptionLabel={o => <ItemOptionLabel option={o as ItemOption} myClass={myClass} />}
+                        />
+                      </label>
+                      <button type="button" disabled={!itemId || full} title={full ? 'Reserve limit reached' : undefined}
+                        className="forge-btn-active cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                        onClick={() => { run(() => createReserve(event.id, charId!, itemId!), 'Reserving'); setItemId(null) }}>
+                        Reserve
+                      </button>
+                    </div>
+                    <p className="text-xs text-[#6b7280]">{full ? `All ${event.reserve_limit} reserves used; remove one to pick something else.` : `Changes here are for this raid only.${myClass ? ' Items recommended for your class are outlined in gold.' : ''}`}</p>
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
 
-      {event.drops.length > 0 && (
-        <section className="space-y-3">
-          <h3 className="forge-label">Drops</h3>
-          <div className="forge-card py-3 space-y-2">
-            {event.drops.map(d => <DropRow key={d.id} drop={d} />)}
-          </div>
-        </section>
-      )}
-
-      {!event.guest_view && <section className="space-y-3">
-        <h3 className="forge-label">Attendance</h3>
-        <div className="forge-card py-3 space-y-1">
-          {event.attendance.length === 0 && <p className="text-sm text-[#6b7280]">Nobody signed up yet.</p>}
-          {event.attendance.map(a => (
-            <div key={a.character.id} className={`flex items-center gap-3 text-sm ${a.status === 'withdrawn' ? 'opacity-60' : ''}`}>
-              <CharacterName character={a.character} />
-              <span className={`text-xs ${a.status === 'withdrawn' ? 'text-red-400' : a.status === 'waitlist' ? 'text-amber-400' : a.status === 'accepted' ? 'text-green-400' : 'text-[#6b7280]'}`}>{a.status}</span>
-              {a.note && <span className="text-xs text-[#4b5563] truncate" title={a.note}>{a.note}</span>}
-            </div>
-          ))}
+          {!event.guest_view && (
+            <section className="space-y-3">
+              <h3 className="forge-label">Attendance{event.attendance.length > 0 && <span className="ml-2 normal-case tracking-normal text-[#6b7280]">{event.attendance.length}</span>}</h3>
+              <div className="forge-card py-3 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1">
+                {event.attendance.length === 0 && <p className="text-sm text-[#6b7280]">Nobody signed up yet.</p>}
+                {event.attendance.map(a => (
+                  <div key={a.character.id} className={`flex items-center gap-2 text-sm min-w-0 ${a.status === 'withdrawn' ? 'opacity-60' : ''}`}>
+                    <CharacterName character={a.character} />
+                    <span className={`text-xs shrink-0 ${a.status === 'withdrawn' ? 'text-red-400' : a.status === 'waitlist' ? 'text-amber-400' : a.status === 'accepted' ? 'text-green-400' : 'text-[#6b7280]'}`}>{a.status}</span>
+                    {a.note && <span className="text-xs text-[#4b5563] truncate" title={a.note}>{a.note}</span>}
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
         </div>
-      </section>}
+
+        <div className="space-y-6 min-w-0">
+          <section className="space-y-3">
+            <h3 className="forge-label">{raid ? 'Raid loot' : 'Your reserves by item'}</h3>
+            {raid && <p className="text-xs text-[#6b7280]">Open a boss to see its loot. Reserves are blind: you only see your own. +X is the SR+ bonus: +10 per attended run of this raid with the same reserve kept.</p>}
+            {raid
+              ? <LootTable bosses={raid.bosses} reserves={event.reserves} mine={charId} />
+              : <ReserveGroups reserves={event.reserves} renderActions={removeAction} />}
+          </section>
+
+          {event.drops.length > 0 && (
+            <section className="space-y-3">
+              <h3 className="forge-label">Drops</h3>
+              <div className="forge-card py-3 space-y-2">
+                {event.drops.map(d => <DropRow key={d.id} drop={d} />)}
+              </div>
+            </section>
+          )}
+        </div>
+      </div>
     </div>
   )
 }
@@ -197,7 +208,7 @@ function Detail({ eventId }: { eventId: string }) {
 export function LootEvent() {
   const { eventId = '' } = useParams()
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="max-w-6xl space-y-6">
         <Detail eventId={eventId} />
     </div>
   )
