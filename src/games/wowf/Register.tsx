@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { Select, type SelectOption } from '../../components/Select'
 import { getEvent, listCharacters, listEvents, type ApiEventDetail } from './api'
 import { formatWhen } from './eventTime'
-import { CancelledBadge, CharacterOptionLabel, CompositionLine, KindBadge, SignupCounts, Spinner, StyleBadge } from './eventUi'
+import { CancelledBadge, CharacterName, CharacterOptionLabel, CompositionLine, KindBadge, SignupCounts, Spinner, StyleBadge } from './eventUi'
 import { SignupCard } from './SignupCard'
 import { eventStyle, type ApiCharacter } from './roster'
 
@@ -77,6 +77,16 @@ function Upcoming() {
               )}
             {e.kind === 'raid' && <Link to={`/wow-forever/loot/${e.id}`} className="text-[#c4af64] hover:underline">Reserves &rarr;</Link>}
           </div>
+          {!e.guest_view && e.attendance.some(a => a.status !== 'withdrawn') && (
+            <details className="text-sm">
+              <summary className="text-xs text-[#9ca3af] hover:text-[#e2e4ed] cursor-pointer">Who is signed up</summary>
+              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+                {e.attendance.filter(a => a.status !== 'withdrawn').map(a => (
+                  <span key={a.character.id}><CharacterName character={a.character} />{a.status === 'waitlist' && <span className="ml-1 text-xs text-amber-400">waitlist</span>}</span>
+                ))}
+              </div>
+            </details>
+          )}
         </div>
       ))}
     </div>

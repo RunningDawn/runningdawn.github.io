@@ -294,10 +294,13 @@ describe('Event Registration (member)', () => {
     expect(screen.getByRole('link', { name: /Reserves/ })).toHaveAttribute('href', '/wow-forever/loot/e1')
 
     const card = screen.getByText('WSG premade').closest('.forge-card') as HTMLElement
+    expect(within(card).queryByText('Who is signed up')).not.toBeInTheDocument()
     await user.click(within(card).getByRole('button', { name: 'Sign up' }))
     expect(await within(card).findByText('Signed up')).toBeInTheDocument()
     expect(calls.find(c => c.url.endsWith('/events/e2/signup'))!.body).toEqual({ character_id: 'c1', note: null })
     expect(within(card).getByText('1 signed up.')).toBeInTheDocument()
+    const who = within(card).getByText('Who is signed up').closest('details')!
+    expect(within(who).getByText('Thrall')).toBeInTheDocument()
 
     await user.click(within(card).getByRole('button', { name: 'Leave this event' }))
     expect(within(card).getByRole('button', { name: 'Confirm leave' })).toBeDisabled()
