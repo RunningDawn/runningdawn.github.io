@@ -67,7 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       client_id: DISCORD_CLIENT_ID,
       redirect_uri: redirectUri,
       response_type: 'code',
-      scope: 'identify guilds guilds.members.read',
+      scope: 'identify guilds.members.read',
       state,
     })
     window.location.href = `${API_URLS.discordAuthorize}?${params}`
