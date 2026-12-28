@@ -83,6 +83,12 @@ beforeEach(() => {
     const body = init?.body && typeof init.body === 'string' ? JSON.parse(init.body) : undefined
     calls.push({ method, url: u, body })
     if (path.endsWith('/events') && method === 'GET') return Promise.resolve(ok(listed))
+    if (path.endsWith('/discord')) {
+      return Promise.resolve(ok({ servers: [
+        { id: '10', name: 'Running Dawn', channels: [{ id: '100', name: 'events' }, { id: '101', name: 'general' }] },
+        { id: '20', name: 'Dawn Raids', channels: [{ id: '200', name: 'raids' }] },
+      ] }))
+    }
     if (path.endsWith('/events') && method === 'POST') return Promise.resolve(ok({ ...raid, id: 'e3', ...body }))
     if (path.endsWith('/availability/summary')) return Promise.resolve(ok({ slots: {}, best: [{ start: '2099-11-07T20:00:00Z', hours: 2, total: 4, tank: 1, healer: 1, dps: 2, none: 0 }] }))
     if (path.endsWith('/availability/window')) return Promise.resolve(ok({ users: [{ user_id: 'u1', username: 'Jakob', nickname: null, role: 'Tank' }], hours: [{ at: '2099-11-07T20:00:00Z', user_ids: ['u1'] }], free_all: ['u1'] }))
@@ -447,6 +453,25 @@ describe('Waitlist', () => {
     await user.click(screen.getByRole('button', { name: 'Create' }))
     await waitFor(() => expect(calls.some(c => c.method === 'POST')).toBe(true))
     expect(calls.find(c => c.method === 'POST')!.body?.data).toEqual({ limits: { Priest: 2, 'Paladin/Holy': 1 } })
+  })
+
+  it('picks the Discord channels an event is posted in, across servers', async () => {
+    const user = userEvent.setup()
+    renderAt('/wow-forever/events', true)
+    await user.click(await screen.findByRole('button', { name: '+ New event' }))
+    await user.type(screen.getByLabelText('Event name'), 'Posted')
+    await user.click(screen.getByRole('combobox', { name: 'Duration hours' }))
+    await user.click(screen.getByRole('option', { name: '2 h' }))
+    await user.click(screen.getByRole('combobox', { name: 'Duration minutes' }))
+    await user.click(screen.getByRole('option', { name: '0 min' }))
+    for (const name of ['Running Dawn: #events', 'Running Dawn: #general', 'Dawn Raids: #raids']) {
+      await user.click(screen.getByRole('combobox', { name: 'Post in Discord' }))
+      await user.click(await screen.findByRole('option', { name }))
+    }
+    await user.click(screen.getByRole('button', { name: 'Remove Running Dawn: #general' }))
+    await user.click(screen.getByRole('button', { name: 'Create' }))
+    await waitFor(() => expect(calls.some(c => c.method === 'POST')).toBe(true))
+    expect(calls.find(c => c.method === 'POST')!.body?.data).toEqual({ channels: ['100', '200'] })
   })
 })
 

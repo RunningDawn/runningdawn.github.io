@@ -17,6 +17,7 @@ import { GuildRoster } from './GuildRoster'
 import { Availability } from './Availability'
 import { AvailabilityViewer } from './AvailabilityViewer'
 import { Register } from './Register'
+import { ReserveLink } from './ReserveLink'
 import { AuditLog } from './AuditLog'
 import { Notices } from './Notices'
 import { WowfGate } from './WowfGate'
@@ -44,6 +45,8 @@ export default function WowfLayout() {
         />
       }>
         <Route index element={<WowfSplash />} />
+        {/* No login: the link from Discord carries its own key. */}
+        <Route path="reserve" element={<ReserveLink />} />
         <Route element={<Gated guests />}>
           <Route path="roster" element={<CharacterRoster />} />
           <Route path="availability" element={<Availability />} />

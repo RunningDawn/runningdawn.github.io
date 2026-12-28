@@ -71,6 +71,16 @@ export interface ApiNotice {
   username?: string | null
 }
 
+// The Discord channels the bot can post events in, per server. An event keeps
+// the ones picked for it in `data.channels` (channel ids).
+export interface ApiDiscord {
+  servers: { id: string; name: string; channels: { id: string; name: string }[] }[]
+}
+
+export function getDiscord() {
+  return forgeFetch<ApiDiscord>(`${BASE}/discord`)
+}
+
 export function getNotices() {
   return forgeFetch<ApiNotice[]>(`${BASE}/guild/notices`)
 }

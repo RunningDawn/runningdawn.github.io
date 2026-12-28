@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Modal } from '../../components/Modal'
 import { Select, type SelectOption } from '../../components/Select'
-import { getAvailabilitySummary, getAvailabilityWindow, listRaids, type ApiBestSlot, type EventBody } from './api'
+import { getAvailabilitySummary, getAvailabilityWindow, getDiscord, listRaids, type ApiBestSlot, type EventBody } from './api'
 import { BestSlots } from './BestSlots'
 import { browserTz } from './weekTime'
 import { BUCKETS, BUCKET_LABELS, EVENT_KINDS, EVENT_STYLES, LIMIT_KEYS, MAX_RESERVE_LIMIT, RULESETS, eventComposition, eventLimits, eventStyle, limitLabel, roleCounts, roleSummary, type Composition } from './roster'
@@ -65,6 +65,14 @@ export function EventForm({ initial, preset, onSave, onClose }: Props) {
   const [cancelled, setCancelled] = useState(initial?.cancelled ?? false)
   const [free, setFree] = useState<string | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
+  // Discord channels the event is posted in; the bot reports where it can post.
+  const [channels, setChannels] = useState<string[]>(Array.isArray(initial?.data?.channels) ? initial.data.channels as string[] : [])
+  const [channelOpts, setChannelOpts] = useState<SelectOption[]>([])
+  useEffect(() => {
+    getDiscord().then(res => {
+      if (res.status === 'ok' && res.payload) setChannelOpts(res.payload.servers.flatMap(s => s.channels.map(c => ({ value: c.id, label: `${s.name}: #${c.name}` }))))
+    })
+  }, [])
 
   const duration = (hours ?? 0) * 60 + (mins ?? 0)
   const durationOk = duration >= 15 && duration <= MAX_MINUTES
@@ -123,6 +131,7 @@ export function EventForm({ initial, preset, onSave, onClose }: Props) {
         // A limit left blank is dropped.
         limits: Object.values(limits).some(n => n > 0) ? Object.fromEntries(Object.entries(limits).filter(([, n]) => n > 0)) : undefined,
         guests: kind === 'raid' && guests ? true : undefined,
+        channels: channels.length ? channels : undefined,
       },
     })
     if (failed) setSaveError(failed)
@@ -208,6 +217,12 @@ export function EventForm({ initial, preset, onSave, onClose }: Props) {
           </label>
         )}
         {free && <p className="text-xs text-[#6b7280]">{free}{guests && kind === 'raid' ? ' (guests included)' : ''}</p>}
+        <Field label="Post in Discord">
+          {/* A saved channel the bot no longer reports stays listed, so it can be removed. */}
+          <Select<true> isMulti aria-label="Post in Discord" placeholder={channelOpts.length ? 'Pick channels' : 'The bot has reported no channels yet'}
+            options={channelOpts} value={channels.map(id => channelOpts.find(o => o.value === id) ?? { value: id, label: `Unknown channel ${id}` })} onChange={next => setChannels(next.map(o => o.value))} />
+          <p className="text-[10px] text-[#6b7280]">The event is posted in each channel with sign-up buttons and a live roster. Removing a channel takes the post down there. The raid server only shows raids that are open to guests, with head counts instead of names.</p>
+        </Field>
         <Field label="Notes">
           <textarea aria-label="Notes" value={notes} onChange={e => setNotes(e.target.value)} rows={3} className="forge-input" />
         </Field>
