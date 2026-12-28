@@ -226,7 +226,7 @@ export function EventForm({ initial, preset, onSave, onClose }: Props) {
           {/* A saved channel the bot no longer reports stays listed, so it can be removed. */}
           <Select<true> isMulti aria-label="Post in Discord" placeholder={channelOpts.length ? 'Pick channels' : 'The bot has reported no channels yet'}
             options={channelOpts} value={channels.map(id => channelOpts.find(o => o.value === id) ?? { value: id, label: `Unknown channel ${id}` })} onChange={next => setChannels(next.map(o => o.value))} />
-          <p className="text-[10px] text-[#6b7280]">The event is posted in each channel with sign-up buttons and a live roster. Removing a channel takes the post down there. The raid server only shows raids that are open to guests, with head counts instead of names.</p>
+          <p className="text-[10px] text-[#6b7280]">The event is posted in each channel with sign-up buttons and a live roster. Removing a channel takes the post down there. The raid server only shows raids that are open to guests.</p>
         </Field>
         <Field label="Notes">
           <textarea aria-label="Notes" value={notes} onChange={e => setNotes(e.target.value)} rows={3} className="forge-input" />
