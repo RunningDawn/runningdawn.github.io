@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <script>
-    // /a/<name> is a short link to a WoW: Forever character's armory page (the
+    // /wow-forever/a/<name> is a short link to a WoW: Forever character's armory page (the
     // Discord event post has no room for the full address per name).
-    var armory = location.pathname.match(/^\/a\/([A-Za-z0-9%-]+)$/);
+    var armory = location.pathname.match(/^\/wow-forever\/a\/([A-Za-z0-9%-]+)$/);
     if (armory) {
       location.replace('https://worldofwarcraft.blizzard.com/en-us/forever/us/armory/character/' + armory[1]);
     } else {
