@@ -70,7 +70,7 @@ export function EventForm({ initial, preset, onSave, onClose }: Props) {
   const [channelOpts, setChannelOpts] = useState<SelectOption[]>([])
   useEffect(() => {
     getDiscord().then(res => {
-      if (res.status === 'ok' && res.payload) setChannelOpts(res.payload.servers.flatMap(s => s.channels.map(c => ({ value: c.id, label: `${s.name}: #${c.name}` }))))
+      if (res.status === 'ok' && res.payload) setChannelOpts(res.payload.servers.flatMap(s => s.channels.map(c => ({ value: c.id, label: `${s.name}: ${c.category ? `${c.category} / ` : ""}#${c.name}` }))))
     })
   }, [])
 
@@ -138,8 +138,11 @@ export function EventForm({ initial, preset, onSave, onClose }: Props) {
   }
 
   return (
-    <Modal open onClose={onClose} title={initial ? 'Edit event' : 'New event'} maxWidth="max-w-xl">
+    <Modal open onClose={onClose} title={initial ? 'Edit event' : 'New event'} maxWidth="max-w-xl lg:max-w-5xl">
       <div className="px-5 py-4 space-y-4">
+        {/* Two columns on a wide screen so the form fits without scrolling. */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-6 gap-y-4">
+        <div className="space-y-4">
         <div className="grid grid-cols-2 gap-3">
           <Field label="Kind">
             <Select aria-label="Kind" options={KIND_OPTS} value={KIND_OPTS.find(o => o.value === kind) ?? null} onChange={o => o && setKind(o.value)} />
@@ -182,6 +185,8 @@ export function EventForm({ initial, preset, onSave, onClose }: Props) {
             </Field>
           </div>
         )}
+        </div>
+        <div className="space-y-4">
         <div className="grid grid-cols-[1fr_auto] gap-3">
           <Field label="Style">
             <Select aria-label="Style" options={STYLE_OPTS} placeholder="Unspecified" isClearable value={STYLE_OPTS.find(o => o.value === style) ?? null} onChange={o => setStyle(o?.value ?? null)} />
@@ -226,6 +231,8 @@ export function EventForm({ initial, preset, onSave, onClose }: Props) {
         <Field label="Notes">
           <textarea aria-label="Notes" value={notes} onChange={e => setNotes(e.target.value)} rows={3} className="forge-input" />
         </Field>
+        </div>
+        </div>
         {initial && (
           <label className="flex items-center gap-2 text-sm text-[#9ca3af] cursor-pointer">
             <input type="checkbox" aria-label="Cancelled" checked={cancelled} onChange={e => setCancelled(e.target.checked)} /> Cancelled (hidden from members, kept for history)

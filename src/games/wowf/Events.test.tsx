@@ -85,7 +85,7 @@ beforeEach(() => {
     if (path.endsWith('/events') && method === 'GET') return Promise.resolve(ok(listed))
     if (path.endsWith('/discord')) {
       return Promise.resolve(ok({ servers: [
-        { id: '10', name: 'Running Dawn', channels: [{ id: '100', name: 'events' }, { id: '101', name: 'general' }] },
+        { id: '10', name: 'Running Dawn', channels: [{ id: '100', name: 'events' }, { id: '101', name: 'general', category: 'Guild' }] },
         { id: '20', name: 'Dawn Raids', channels: [{ id: '200', name: 'raids' }] },
       ] }))
     }
@@ -464,11 +464,11 @@ describe('Waitlist', () => {
     await user.click(screen.getByRole('option', { name: '2 h' }))
     await user.click(screen.getByRole('combobox', { name: 'Duration minutes' }))
     await user.click(screen.getByRole('option', { name: '0 min' }))
-    for (const name of ['Running Dawn: #events', 'Running Dawn: #general', 'Dawn Raids: #raids']) {
+    for (const name of ['Running Dawn: #events', 'Running Dawn: Guild / #general', 'Dawn Raids: #raids']) {
       await user.click(screen.getByRole('combobox', { name: 'Post in Discord' }))
       await user.click(await screen.findByRole('option', { name }))
     }
-    await user.click(screen.getByRole('button', { name: 'Remove Running Dawn: #general' }))
+    await user.click(screen.getByRole('button', { name: 'Remove Running Dawn: Guild / #general' }))
     await user.click(screen.getByRole('button', { name: 'Create' }))
     await waitFor(() => expect(calls.some(c => c.method === 'POST')).toBe(true))
     expect(calls.find(c => c.method === 'POST')!.body?.data).toEqual({ channels: ['100', '200'] })

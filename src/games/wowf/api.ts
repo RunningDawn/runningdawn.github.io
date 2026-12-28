@@ -74,7 +74,7 @@ export interface ApiNotice {
 // The Discord channels the bot can post events in, per server. An event keeps
 // the ones picked for it in `data.channels` (channel ids).
 export interface ApiDiscord {
-  servers: { id: string; name: string; channels: { id: string; name: string }[] }[]
+  servers: { id: string; name: string; channels: { id: string; name: string; category?: string }[] }[]
 }
 
 export function getDiscord() {
