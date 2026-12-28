@@ -600,7 +600,7 @@ describe('Events (leadership)', () => {
     await user.click(screen.getByRole('button', { name: 'Save attendance' }))
     expect(await screen.findByText(/Attendance saved for 1/)).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Lock reserves' }))
+    await user.click(screen.getByRole('button', { name: 'Close sign-ups' }))
     await waitFor(() => expect(calls.some(c => c.method === 'PUT' && c.url.endsWith('/events/e1') && c.body?.locked === true)).toBe(true))
   })
 })

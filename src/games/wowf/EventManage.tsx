@@ -212,11 +212,10 @@ function Manage({ eventId }: { eventId: string }) {
           {event.cancelled && <CancelledBadge />}
           <CompositionLine data={event.data} attendance={event.attendance} />
           <span className="ml-auto flex items-center gap-3 text-xs">
-            {event.kind === 'raid' && (
-              <button type="button" onClick={() => run(() => updateEvent(event.id, { ...bodyOf(event), locked: !event.locked }), event.locked ? 'Unlocking' : 'Locking')} className="text-[#9ca3af] hover:text-[#c4af64] cursor-pointer">
-                {event.locked ? 'Unlock reserves' : 'Lock reserves'}
+            {/* Nothing closes sign-ups by itself, not even the start: this does, and reopens them. */}
+              <button type="button" title="Closing also locks everyone's reserves" onClick={() => run(() => updateEvent(event.id, { ...bodyOf(event), locked: !event.locked }), event.locked ? 'Reopening sign-ups' : 'Closing sign-ups')} className="text-[#9ca3af] hover:text-[#c4af64] cursor-pointer">
+                {event.locked ? 'Reopen sign-ups' : 'Close sign-ups'}
               </button>
-            )}
             <button type="button" onClick={() => run(() => updateEvent(event.id, { ...bodyOf(event), cancelled: !event.cancelled }), event.cancelled ? 'Uncancelling' : 'Cancelling')} className="text-[#9ca3af] hover:text-[#c4af64] cursor-pointer">
               {event.cancelled ? 'Uncancel' : 'Cancel event'}
             </button>
