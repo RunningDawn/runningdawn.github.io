@@ -4,9 +4,9 @@ import { ConfirmButton } from '../../components/ConfirmButton'
 import { ConfirmDialogButton } from '../../components/ConfirmDialog'
 import { Select, type SelectOption } from '../../components/Select'
 import {
-  bossOrder, createAdjustment, deleteAdjustment, deleteEvent, deleteReserve, getEvent, getGuildRoster, listRaids, putAttendance,
+  bossOrder, createAdjustment, createReserve, deleteAdjustment, deleteEvent, deleteReserve, getEvent, getGuildRoster, itemGroups, listRaids, putAttendance,
   removeAttendance, setReserveOutcome, updateEvent,
-  type ApiEventDetail, type ApiRaid, type EventBody, type ReserveCharacter,
+  type ApiEventDetail, type ApiRaid, type EventBody, type ItemOption, type ReserveCharacter,
 } from './api'
 import { useWowfAccess } from './access'
 import { STORAGE_KEYS } from '../../config/storageKeys'
@@ -15,7 +15,7 @@ import { useCollapse } from './useCollapse'
 import { DropRecorder } from './DropRecorder'
 import { EventForm } from './EventForm'
 import { fmtDuration, formatWhen } from './eventTime'
-import { CancelledBadge, CharacterName, CompositionLine, KindBadge, ReserveGroups, SpecIcon, Spinner, StyleBadge } from './eventUi'
+import { CancelledBadge, CharacterName, CompositionLine, ItemOptionLabel, KindBadge, ReserveGroups, SpecIcon, Spinner, StyleBadge } from './eventUi'
 import { ATTENDANCE_STATUSES, MAX_LEVEL, RESERVE_OUTCOMES, ROLES, eventStyle } from './roster'
 
 const opt = (v: string): SelectOption => ({ value: v, label: v })
@@ -27,6 +27,35 @@ function bodyOf(e: ApiEventDetail): EventBody {
     kind: e.kind, name: e.name, starts_at: e.starts_at, duration_minutes: e.duration_minutes, ruleset: e.ruleset, raid_id: e.raid_id,
     reserve_limit: e.reserve_limit, notes: e.notes, locked: e.locked, cancelled: e.cancelled, data: e.data,
   }
+}
+
+// Leadership places a reserve for anyone on the event (a late sign-up, a fixed duplicate).
+// The server checks the limit and repeats.
+function AddReserve({ event, raid, run }: { event: ApiEventDetail; raid: ApiRaid | null; run: (action: () => Promise<{ status: string; message?: string }>, what: string) => void }) {
+  const [charId, setCharId] = useState<string | null>(null)
+  const [itemId, setItemId] = useState<string | null>(null)
+  const groups = useMemo(() => itemGroups(raid?.bosses ?? []), [raid])
+  const items = useMemo(() => groups.flatMap(g => g.options), [groups])
+  const people = event.attendance.filter(a => a.status !== 'withdrawn')
+  const chars = people.map(a => ({ value: a.character.id, label: a.character.name }))
+  const cls = people.find(a => a.character.id === charId)?.character.class
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-3 items-end">
+      <label className="flex flex-col gap-1 min-w-0"><span className="forge-label">Add a reserve for</span>
+        <Select aria-label="Reserve for" options={chars} placeholder="Character" isSearchable value={chars.find(o => o.value === charId) ?? null} onChange={o => setCharId(o?.value ?? null)} />
+      </label>
+      <label className="flex flex-col gap-1 min-w-0"><span className="forge-label">Item</span>
+        <Select<false> aria-label="Reserve item" options={groups as unknown as SelectOption[]} placeholder="Item" isSearchable
+          isOptionDisabled={o => (o as ItemOption).hardReserved}
+          value={items.find(o => o.value === itemId) ?? null} onChange={o => setItemId(o?.value ?? null)}
+          formatOptionLabel={o => <ItemOptionLabel option={o as ItemOption} myClass={cls} />} />
+      </label>
+      <button type="button" disabled={!charId || !itemId} className="forge-btn-active cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+        onClick={() => { run(() => createReserve(event.id, charId!, itemId!), 'Reserving'); setItemId(null) }}>
+        Reserve
+      </button>
+    </div>
+  )
 }
 
 // Manual corrections to a character's SR+ bonus on one of this event's reserves.
@@ -349,6 +378,7 @@ function Manage({ eventId }: { eventId: string }) {
               <ConfirmButton label="Remove" ariaLabel={`Remove reserve ${r.character.name} ${r.item.name}`} confirmPrompt="Remove?" onConfirm={() => run(() => deleteReserve(r.id), 'Removing the reserve')} className="ml-auto text-xs text-[#4b5563] hover:text-red-400" />
             </>
           )} />
+          {event.raid_id && event.reserve_limit > 0 && <AddReserve event={event} raid={raid} run={run} />}
         </section>
       )}
 
