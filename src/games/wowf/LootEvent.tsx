@@ -64,7 +64,7 @@ function Detail({ eventId }: { eventId: string }) {
   if (error && !event) return <p className="text-sm text-red-400">{error}</p>
   if (!event) return <Spinner />
 
-  const started = Date.parse(event.starts_at) <= Date.now()
+  const started = event.started
   const open = !event.locked && !started && event.reserve_limit > 0
   const myIds = new Set(characters.map(c => c.id))
   const mine = event.attendance.find(a => a.character.id === charId)

@@ -135,6 +135,8 @@ export interface ApiEvent {
   reserve_limit: number
   locked: boolean
   locked_at: string | null
+  // Leadership pressed Start raid (the clock alone starts nothing): reserves are frozen.
+  started: boolean
   cancelled: boolean
   cancelled_at: string | null
   notes: string | null
@@ -157,6 +159,8 @@ export interface EventBody {
   notes: string | null
   locked: boolean
   cancelled: boolean
+  // Left out = unchanged. Starting also closes sign-ups.
+  started?: boolean
   // Extras: `style` (eventStyles), `composition` ({tank, healer, dps} spots) and `limits` (spots per class or class/spec).
   data?: Record<string, unknown>
 }

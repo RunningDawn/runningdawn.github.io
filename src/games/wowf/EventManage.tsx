@@ -241,7 +241,15 @@ function Manage({ eventId }: { eventId: string }) {
           {event.cancelled && <CancelledBadge />}
           <CompositionLine data={event.data} attendance={event.attendance} />
           <span className="ml-auto flex items-center gap-3 text-xs">
-            {/* Nothing closes sign-ups by itself, not even the start: this does, and reopens them. */}
+            {/* The raid starts when leadership says so (it may run late): reserves freeze and sign-ups close. */}
+            {event.kind === 'raid' && !event.cancelled && (
+              <button type="button" title={event.started ? 'Reserves open up again; sign-ups stay as they are' : 'Freezes reserves and closes sign-ups. Reopen sign-ups to let a late pug in.'}
+                onClick={() => run(() => updateEvent(event.id, { ...bodyOf(event), started: !event.started }), event.started ? 'Undoing the start' : 'Starting the raid')}
+                className={`cursor-pointer ${event.started ? 'text-[#9ca3af] hover:text-[#c4af64]' : 'text-[#c4af64] hover:text-[#e2e4ed] font-semibold'}`}>
+                {event.started ? 'Undo start' : 'Start raid'}
+              </button>
+            )}
+            {/* Nothing closes sign-ups by itself, not even the start time: this does, and reopens them. */}
               <button type="button" title="Closing also locks everyone's reserves" onClick={() => run(() => updateEvent(event.id, { ...bodyOf(event), locked: !event.locked }), event.locked ? 'Reopening sign-ups' : 'Closing sign-ups')} className="text-[#9ca3af] hover:text-[#c4af64] cursor-pointer">
                 {event.locked ? 'Reopen sign-ups' : 'Close sign-ups'}
               </button>

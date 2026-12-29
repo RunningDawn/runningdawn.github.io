@@ -74,19 +74,24 @@ function Reserves({ row, onClose }: { row: Row; onClose: () => void }) {
     })
   }, [row])
   return (
-    <Modal open onClose={onClose} title={`Default reserves: ${row.name}`}>
-      <div className="px-5 py-4 space-y-4">
+    <Modal open onClose={onClose} title={`Default reserves: ${row.name}`} maxWidth={row.secondSpec ? 'max-w-3xl' : 'max-w-md'}>
+      <div className={`px-5 py-4 grid grid-cols-1 gap-6 ${row.secondSpec ? 'md:grid-cols-2' : ''}`}>
         {error && <p className="text-sm text-red-400">{error}</p>}
         {!lists && !error && <p className="text-sm text-[#6b7280]">Loading</p>}
-        {lists?.map(l => {
+        {lists?.map((l, n) => {
           const raids = [...new Set(l.items.flatMap(i => i.bosses.map(b => b.raid.name)))]
           return (
-            <section key={l.spec} className="space-y-2">
-              {l.spec && <h3 className="forge-label">{l.spec}</h3>}
+            <section key={l.spec} className="space-y-3 min-w-0">
+              {l.spec && (
+                <h3 className="flex items-center gap-2 text-sm font-semibold text-[#e2e4ed] border-b border-[#2a2d3a] pb-2">
+                  <SpecIcon cls={row.class} spec={l.spec} size={22} />{l.spec}
+                  <span className="ml-auto text-[10px] uppercase tracking-widest text-[#6b7280]">{n ? 'Off spec' : 'Main spec'}</span>
+                </h3>
+              )}
               {l.items.length === 0 && <p className="text-sm text-[#6b7280]">None set.</p>}
               {raids.map(raid => (
                 <div key={raid} className="space-y-1">
-                  <p className="text-xs text-[#9ca3af]">{raid}</p>
+                  <p className="text-sm font-medium text-[#c4af64]">{raid}</p>
                   {l.items.filter(i => i.bosses.some(b => b.raid.name === raid)).map(i => (
                     <div key={i.id} className="flex items-center gap-2 text-sm text-[#e2e4ed]">
                       <ItemThumb item={i} />

@@ -32,6 +32,7 @@ const mc = { id: 'r1', name: 'Molten Core', short_name: 'MC' }
 const raid: ApiEvent = {
   id: 'e1', kind: 'raid', name: 'MC night', raid_id: 'r1', raid: mc, starts_at: '2099-11-07T20:00:00Z',
   duration_minutes: 180, ends_at: '2099-11-07T23:00:00Z', ruleset: 'PvP', cancelled: false, cancelled_at: null,
+  started: false,
   reserve_limit: 2, locked: false, locked_at: null, notes: null, created_by: 'u9', data: {}, updated_at: null,
 }
 const pvp: ApiEvent = { ...raid, id: 'e2', kind: 'pvp', name: 'WSG premade', raid_id: null, raid: null, reserve_limit: 0 }
@@ -606,6 +607,9 @@ describe('Events (leadership)', () => {
     await user.click(screen.getByRole('option', { name: /Sulfuras/ }))
     await user.click(screen.getByRole('button', { name: 'Reserve' }))
     await waitFor(() => expect(calls.find(c => c.url.endsWith('/events/e1/reserves') && c.method === 'POST')?.body).toEqual({ character_id: 'c2', item_id: 'i1' }))
+
+    await user.click(screen.getByRole('button', { name: 'Start raid' }))
+    await waitFor(() => expect(calls.some(c => c.method === 'PUT' && c.url.endsWith('/events/e1') && c.body?.started === true)).toBe(true))
 
     await user.click(screen.getByRole('button', { name: 'Close sign-ups' }))
     await waitFor(() => expect(calls.some(c => c.method === 'PUT' && c.url.endsWith('/events/e1') && c.body?.locked === true)).toBe(true))

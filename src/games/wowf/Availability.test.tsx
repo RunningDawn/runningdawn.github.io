@@ -61,6 +61,7 @@ const thrall: ApiCharacter = {
 const raid: ApiEvent = {
   id: 'e1', kind: 'raid', name: 'MC night', raid_id: 'r1', raid: { id: 'r1', name: 'Molten Core', short_name: 'MC' }, starts_at: '2026-11-07T20:00:00Z',
   duration_minutes: 180, ends_at: '2026-11-07T23:00:00Z', ruleset: 'PvP', cancelled: false, cancelled_at: null,
+  started: false,
   reserve_limit: 2, locked: false, locked_at: null, notes: null, created_by: 'u9', data: {}, updated_at: null,
 }
 const pvp: ApiEvent = { ...raid, id: 'e2', kind: 'pvp', name: 'WSG premade', raid_id: null, raid: null, reserve_limit: 0, starts_at: '2026-11-06T01:00:00Z', ends_at: '2026-11-06T04:00:00Z' }

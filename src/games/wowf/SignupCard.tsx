@@ -34,12 +34,11 @@ export function SignupCard({ event, charId, level, cls = '', specs = [], bosses,
   const mine = event.attendance.find(a => a.character.id === charId)
   const signed = !!mine && mine.status !== 'withdrawn'
   const tooLow = event.kind === 'raid' && level !== undefined && level < MAX_LEVEL
-  // Mirrors the server: members can't change anything once it starts or leadership marks attendance.
-  const started = Date.parse(event.starts_at) <= Date.now()
+  // Mirrors the server: sign-ups close when leadership closes them or marks attendance, not at the start time.
   const waiting = mine?.status === 'waitlist'
   const recorded = !!mine && !['signed', 'accepted', 'waitlist', 'withdrawn'].includes(mine.status)
   const full = eventCaps(event.data, event.attendance).filter(capFull)
-  const closed = event.locked || started || recorded
+  const closed = event.locked || recorded
 
   const withRole = (s: string) => (roleFor(cls, s) ? `${s} (${roleFor(cls, s)})` : s)
   // The spec they are signed up as.
@@ -98,7 +97,7 @@ export function SignupCard({ event, charId, level, cls = '', specs = [], bosses,
         : <p className="text-sm text-[#6b7280]">Not signed up.</p>}
       {closed && (
         <p className="text-sm text-[#6b7280]">
-          {event.locked ? `Sign-ups are locked for this ${word}.` : recorded ? `Leadership marked you ${mine!.status}.` : `This ${word} has started.`}
+          {event.locked ? `Sign-ups are closed for this ${word}.` : `Leadership marked you ${mine!.status}.`}
           {' '}Ask leadership if something needs changing.
         </p>
       )}
