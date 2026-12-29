@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AuthContext, type AuthContextType } from '../../auth/authContext'
-import type { GuildRosterEntry } from './api'
+import type { ArmorySync, GuildRosterEntry } from './api'
 import { GuildRoster } from './GuildRoster'
 import type { ApiCharacter } from './roster'
 
@@ -33,12 +33,14 @@ const entry = (over: Partial<GuildRosterEntry>): GuildRosterEntry => ({
 })
 
 let entries: GuildRosterEntry[] = []
+let sync: ArmorySync = {}
 const calls: { method: string; url: string; body?: Record<string, unknown> }[] = []
 const ok = (p: unknown) => new Response(JSON.stringify({ status: 'ok', message: '', payload: p }), { status: 200 })
 
 beforeEach(() => {
   localStorage.clear()
   calls.length = 0
+  sync = {}
   entries = [
     entry({ user_id: 'u1', username: 'Jakob', discord_username: 'jakob', nickname: 'Jak', characters: [
       row({}),
@@ -61,6 +63,13 @@ beforeEach(() => {
     const method = init?.method ?? 'GET'
     const body = init?.body ? JSON.parse(init.body as string) : undefined
     calls.push({ method, url: u, body })
+    if (u.endsWith('/armory/sync')) {
+      if (method === 'POST') { sync = { running: true, started_at: '2026-12-29T10:00:00Z' }; return Promise.resolve(ok(sync)) }
+      const now = sync
+      // The next look finds it finished.
+      if (sync.running) sync = { running: false, started_at: sync.started_at, finished_at: new Date().toISOString(), checked: 4, updated: ['Vol Jin'], mismatched: [{ name: 'Ghost Walker', field: 'class', site: 'Rogue', armory: 'Mage' }], missing: ['Pug Player'], not_on_site: ['New Face', 'Other Face'] }
+      return Promise.resolve(ok(now))
+    }
     if (u.includes('/reserves')) {
       const item = { id: 'i1', name: u.includes('spec=') ? 'Staff of Dominance' : 'Sulfuras', slot: null, recommended_classes: [], image_url: null, notes: null, hard_reserved: false, updated_at: null, bosses: [{ id: 'b1', name: 'Ragnaros', raid: { id: 'r1', name: 'Molten Core', short_name: 'MC' } }] }
       return Promise.resolve(u.includes('/c/') ? new Response(JSON.stringify({ status: 'error', message: 'Character not found' }), { status: 200 }) : ok(u.includes('/b/') ? [] : [item]))
@@ -238,6 +247,23 @@ describe('GuildRoster', () => {
     expect(post.url).toContain('/game/wowf/guild/members/u4/characters')
     expect(post.body).toMatchObject({ name: 'Fresh Face', race: 'Tauren', class: 'Druid', is_main: true })
   })
+
+  it('syncs with the armory, reports what it found and marks who is in the guild there', async () => {
+    const user = userEvent.setup()
+    entries[0].characters[0].data = { armory: { guild: 'Running Dawn', skills: {} } }
+    entries[2].characters[0].data = { guild: 'Second Guild', armory: { guild: null, skills: {} } }
+    renderPage(true)
+    expect(await screen.findByText('✓ guild')).toBeInTheDocument()
+    expect(screen.getByText('no guild')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Sync from armory' }))
+    expect(await screen.findByRole('button', { name: 'Syncing with the armory' })).toBeDisabled()
+    // It looks again by itself and shows the report.
+    expect(await screen.findByText(/4 checked, 1 updated/, undefined, { timeout: 8000 })).toBeInTheDocument()
+    expect(screen.getByText('Ghost Walker: class is Rogue here, Mage on the armory')).toBeInTheDocument()
+    expect(screen.getByText('No armory page (typo, or too low a level) (1)')).toBeInTheDocument()
+    expect(screen.getByText('In the guild on the armory, not on the site (2)')).toBeInTheDocument()
+    expect(calls.filter(c => c.url.endsWith('/guild/roster')).length).toBeGreaterThan(1)
+  }, 15000)
 
   it("shows a character's default reserves per spec, by raid", async () => {
     const user = userEvent.setup()

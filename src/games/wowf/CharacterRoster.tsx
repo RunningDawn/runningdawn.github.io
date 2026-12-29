@@ -168,7 +168,7 @@ function RosterEditor() {
         + Add character
       </button>
       {editing && (
-        <CharacterForm key={editing.id} initial={editing} isNew={isNew} onSave={commit} onClose={() => setEditing(null)} guildField={guest ? 'required' : undefined} />
+        <CharacterForm key={editing.id} initial={editing} isNew={isNew} armoryFirst={isNew} onSave={commit} onClose={() => setEditing(null)} guildField={guest ? 'required' : undefined} />
       )}
       {archived.length > 0 && (
         <details className="border border-[#2a2d3a] rounded-lg px-4 py-2">

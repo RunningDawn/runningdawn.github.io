@@ -5,8 +5,8 @@ import { Modal } from '../../components/Modal'
 import { Select, type SelectOption } from '../../components/Select'
 import { STORAGE_KEYS } from '../../config/storageKeys'
 import {
-  assignCharacter, createPickup, getGuildRoster, getPresets, guildCreateCharacter, guildDeleteCharacter, guildRestorePickup,
-  guildUpdateCharacter, type ApiItem, type GuildRosterEntry,
+  assignCharacter, createPickup, getArmorySync, getGuildRoster, getPresets, guildCreateCharacter, guildDeleteCharacter, guildRestorePickup,
+  guildUpdateCharacter, startArmorySync, type ApiItem, type ArmorySync, type GuildRosterEntry,
 } from './api'
 import { useWowfAccess } from './access'
 import { CharacterForm } from './CharacterForm'
@@ -106,6 +106,63 @@ function Reserves({ row, onClose }: { row: Row; onClose: () => void }) {
         })}
       </div>
     </Modal>
+  )
+}
+
+// Leadership's check of everyone against Blizzard's armory. It runs on the server for
+// a minute or so: level and professions follow the armory, anything else is listed.
+function ArmorySyncBox({ onDone }: { onDone: () => void }) {
+  const [report, setReport] = useState<ArmorySync | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const load = useCallback(async () => {
+    const res = await getArmorySync()
+    if (res.status === 'ok') setReport(res.payload)
+    return res.status === 'ok' ? res.payload : null
+  }, [])
+  useEffect(() => { load() }, [load])
+  // While one runs, look again every few seconds; the roster reloads when it ends.
+  useEffect(() => {
+    if (!report?.running) return
+    const timer = setTimeout(async () => {
+      const next = await load()
+      if (next && !next.running) onDone()
+    }, 3000)
+    return () => clearTimeout(timer)
+  }, [report, load, onDone])
+
+  async function start() {
+    setError(null)
+    const res = await startArmorySync()
+    if (res.status === 'ok') setReport(res.payload)
+    else setError(res.message)
+  }
+
+  const r = report
+  const lists: [string, string[]][] = r && !r.running ? [
+    ['Different on the armory (fix by hand)', (r.mismatched ?? []).map(m => `${m.name}: ${m.field} is ${m.site} here, ${m.armory} on the armory`)],
+    ['No armory page (typo, or too low a level)', r.missing ?? []],
+    ['In the guild on the armory, not on the site', r.not_on_site ?? []],
+  ] : []
+  return (
+    <div className="text-xs text-[#9ca3af] space-y-1">
+      <div className="flex items-center gap-3 flex-wrap">
+        <button type="button" onClick={start} disabled={!!r?.running} className="forge-btn cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+          {r?.running ? 'Syncing with the armory' : 'Sync from armory'}
+        </button>
+        {r?.running && <span>Checking every character; this takes a minute or two.</span>}
+        {r && !r.running && r.error && <span className="text-red-400">{r.error}</span>}
+        {r && !r.running && !r.error && r.finished_at && (
+          <span>Last sync {timeAgo(r.finished_at)}: {r.checked} checked, {r.updated?.length ?? 0} updated.</span>
+        )}
+        {error && <span className="text-red-400">{error}</span>}
+      </div>
+      {lists.filter(([, names]) => names.length > 0).map(([title, names]) => (
+        <details key={title}>
+          <summary className="cursor-pointer select-none">{title} ({names.length})</summary>
+          <ul className="pl-4 py-1 text-[#6b7280]">{names.map(n => <li key={n}>{n}</li>)}</ul>
+        </details>
+      ))}
+    </div>
   )
 }
 
@@ -246,6 +303,12 @@ function Table() {
     { key: 'name', label: 'Character', sortKey: r => r.name.toLowerCase(), render: r => (
       <span className="font-medium" style={{ color: CLASS_COLORS[r.class] ?? '#e2e4ed' }}>
         {r.name}{r.main && <span className="ml-1.5 text-[10px] uppercase tracking-widest text-[#c4af64]">main</span>}{r.archived && <span className="ml-1.5 text-[10px] uppercase tracking-widest text-[#6b7280]">archived</span>}
+        {r.armoryGuild !== undefined && (
+          <span title={`The armory shows ${r.armoryGuild ? `this character in ${r.armoryGuild}` : 'no guild for this character'}`}
+            className={`ml-1.5 text-[10px] font-normal ${r.armoryGuild === 'Running Dawn' ? 'text-emerald-400' : 'text-amber-300'}`}>
+            {r.armoryGuild === 'Running Dawn' ? '✓ guild' : r.armoryGuild || 'no guild'}
+          </span>
+        )}
         <span className="ml-2"><ArmoryLink name={r.name} /></span>
       </span>
     ) },
@@ -309,6 +372,7 @@ function Table() {
         </div>
         <button type="button" onClick={() => setAddPickup(true)} className="forge-btn cursor-pointer">+ Pickup</button>
       </div>
+      <ArmorySyncBox onDone={reload} />
       {noRole.length > 0 && (
         <p className="text-xs text-amber-300/90">
           Guests (no WoW guild role) on the roster: {noRole.map(memberLabel).join(', ')}.

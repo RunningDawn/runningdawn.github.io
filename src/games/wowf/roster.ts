@@ -139,6 +139,8 @@ export interface WowfCharacter {
   guild?: string
   // Server stamp of the last save (null before the first save).
   updatedAt: string | null
+  // The guild Blizzard's armory shows (set by the sync; undefined = never checked, '' = none).
+  armoryGuild?: string
 }
 
 export interface Roster {
@@ -201,7 +203,8 @@ export function fromApi(row: ApiCharacter): WowfCharacter {
     guild: typeof row.data?.guild === 'string' ? row.data.guild : '',
     updatedAt: row.updated_at,
   }] }).characters[0]
-  return { ...c, main: row.is_main, archived: row.archived === true }
+  const armory = row.data?.armory as { guild?: string | null } | undefined
+  return { ...c, main: row.is_main, archived: row.archived === true, ...(armory ? { armoryGuild: armory.guild ?? '' } : {}) }
 }
 
 export function toApi(c: WowfCharacter, baseUpdatedAt?: string | null): CharacterBody {

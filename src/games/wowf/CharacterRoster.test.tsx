@@ -44,6 +44,11 @@ beforeEach(() => {
     const body = init?.body ? JSON.parse(init.body as string) : undefined
     calls.push({ method, url: u, body })
     if (u.endsWith('/characters/order')) return Promise.resolve(ok(null))
+    if (u.includes('/armory/character')) {
+      if (u.includes('Down')) return Promise.resolve(new Response(JSON.stringify({ status: 'error', message: 'The armory is not answering; fill it in by hand' }), { status: 200 }))
+      if (u.includes('Odd')) return Promise.resolve(ok({ name: 'Odd One', faction: 'Horde', race: 'Murloc', class: 'Bard', ruleset: 'PvP', level: 12, professions: [], skills: {}, guild: null }))
+      return Promise.resolve(ok(/lugvar/i.test(u) ? { name: 'Lugvar Bankerson', faction: 'Horde', race: 'Tauren', class: 'Hunter', ruleset: 'PvP', level: 22, professions: ['Alchemy', 'Herbalism'], skills: { Alchemy: 215, Herbalism: 123 }, guild: 'Running Dawn' } : null))
+    }
     if (method === 'POST' && u.endsWith('/restore')) {
       const id = u.split('/').slice(-2)[0]
       store = store.map(c => (c.id === id ? { ...c, archived: false } : c))
@@ -88,6 +93,7 @@ describe('CharacterRoster', () => {
     const user = userEvent.setup()
     renderRoster(guest)
     await user.click(await screen.findByRole('button', { name: '+ Add character' }))
+    await user.click(screen.getByRole('button', { name: 'Fill it in by hand' }))
     await user.type(screen.getByLabelText('Character name'), 'Made Already')
     await user.click(screen.getByRole('combobox', { name: 'Race' }))
     await user.click(screen.getByRole('option', { name: 'Orc' }))
@@ -105,6 +111,53 @@ describe('CharacterRoster', () => {
     expect(calls.some(c => c.method === 'POST' && c.url.endsWith('/characters/p1/claim'))).toBe(true)
   })
 
+  it('fills a new character in from the armory, leaving only the specs to pick', async () => {
+    const user = userEvent.setup()
+    renderRoster(guest)
+    await user.click(await screen.findByRole('button', { name: '+ Add character' }))
+    // Nothing to fill in but the name until the armory has answered.
+    expect(screen.queryByRole('combobox', { name: 'Race' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Fetch from armory' })).toBeDisabled()
+    await user.type(screen.getByLabelText('Character name'), 'lugvar bankerson')
+    await user.click(screen.getByRole('button', { name: 'Fetch from armory' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('From the armory: level 22 Tauren Hunter, Horde, PvP · Running Dawn')
+    expect(screen.getByRole('status')).toHaveTextContent('Alchemy 215, Herbalism 123')
+    expect(screen.getByLabelText('Character name')).toHaveValue('Lugvar Bankerson')
+    // The armory names the guild, so a guest is not asked for it.
+    expect(screen.queryByLabelText('Guild')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('combobox', { name: 'Main spec' }))
+    await user.click(screen.getByRole('option', { name: 'Marksmanship' }))
+    await user.click(screen.getByRole('button', { name: 'Add' }))
+    await waitFor(() => expect(calls.find(c => c.method === 'POST')?.body).toMatchObject({
+      name: 'Lugvar Bankerson', faction: 'Horde', race: 'Tauren', class: 'Hunter', level: 22, ruleset: 'PvP',
+      main_spec: 'Marksmanship', professions: ['Alchemy', 'Herbalism'], data: { guild: 'Running Dawn' },
+    }))
+  })
+
+  it('falls back to filling in by hand when the armory has nothing, is down, or shows something unknown', async () => {
+    const user = userEvent.setup()
+    renderRoster()
+    await user.click(await screen.findByRole('button', { name: '+ Add character' }))
+    const name = screen.getByLabelText('Character name')
+    await user.type(name, 'No One')
+    await user.click(screen.getByRole('button', { name: 'Fetch from armory' }))
+    expect(await screen.findByText(/The armory has no page for that name/)).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Race' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    await user.click(screen.getByRole('button', { name: '+ Add character' }))
+    await user.type(screen.getByLabelText('Character name'), 'Down Time')
+    await user.click(screen.getByRole('button', { name: 'Fetch from armory' }))
+    expect(await screen.findByText('The armory is not answering; fill it in by hand')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    await user.click(screen.getByRole('button', { name: '+ Add character' }))
+    await user.type(screen.getByLabelText('Character name'), 'Odd One')
+    await user.click(screen.getByRole('button', { name: 'Fetch from armory' }))
+    expect(await screen.findByText('The armory shows Murloc Bard; pick the closest below.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Level')).toHaveValue(12)
+  })
+
   it('does not ask a guild member for a guild', async () => {
     const user = userEvent.setup()
     renderRoster()
@@ -119,6 +172,7 @@ describe('CharacterRoster', () => {
     expect(await screen.findByText(/No characters yet/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '+ Add character' }))
     expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Fill it in by hand' }))
     await user.type(screen.getByLabelText('Character name'), 'Thrall Hellscream')
     await user.click(screen.getByRole('combobox', { name: 'Race' }))
     await user.click(screen.getByRole('option', { name: 'Orc' }))
@@ -173,6 +227,7 @@ describe('CharacterRoster', () => {
     const user = userEvent.setup()
     renderRoster()
     await user.click(await screen.findByRole('button', { name: '+ Add character' }))
+    await user.click(screen.getByRole('button', { name: 'Fill it in by hand' }))
     await user.type(screen.getByLabelText('Character name'), 'Taken Name')
     await user.click(screen.getByRole('combobox', { name: 'Race' }))
     await user.click(screen.getByRole('option', { name: 'Orc' }))

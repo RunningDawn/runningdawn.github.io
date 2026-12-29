@@ -89,6 +89,47 @@ export function dismissClaim(characterId: string) {
   return forgeFetch<null>(`${BASE}/guild/characters/${characterId}/claim`, { method: 'DELETE' })
 }
 
+// What Blizzard's armory shows for a character (null payload = it has no page for the name).
+export interface ArmoryCharacter {
+  name: string
+  faction: string | null
+  race: string | null
+  class: string | null
+  ruleset: string | null
+  level: number | null
+  professions: string[]
+  // Skill points per profession.
+  skills: Record<string, number>
+  guild: string | null
+}
+
+export function getArmoryCharacter(name: string) {
+  return forgeFetch<ArmoryCharacter | null>(`${BASE}/armory/character?name=${encodeURIComponent(name)}`)
+}
+
+// Leadership's check of the whole roster against the armory: running, or what the last one found.
+export interface ArmorySync {
+  running?: boolean
+  started_at?: string
+  finished_at?: string
+  error?: string
+  checked?: number
+  updated?: string[]
+  mismatched?: { name: string; field: string; site: string; armory: string }[]
+  // On the site, but the armory has no page for the name.
+  missing?: string[]
+  // In the guild on the armory, with no character on the site (null = roster unreadable).
+  not_on_site?: string[] | null
+}
+
+export function getArmorySync() {
+  return forgeFetch<ArmorySync>(`${BASE}/armory/sync`)
+}
+
+export function startArmorySync() {
+  return forgeFetch<ArmorySync>(`${BASE}/armory/sync`, { method: 'POST' })
+}
+
 export function getGuildRoster() {
   return forgeFetch<GuildRosterEntry[]>(`${BASE}/guild/roster`)
 }
