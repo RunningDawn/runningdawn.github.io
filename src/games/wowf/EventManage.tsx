@@ -372,7 +372,7 @@ function Manage({ eventId }: { eventId: string }) {
             <Link to={`/wow-forever/loot/${event.id}`} className="ml-auto text-xs text-[#6b7280] hover:text-[#c4af64]">Loot by boss →</Link>
             <Link to={`/wow-forever/sr-admin?event=${event.id}`} className="text-xs text-[#6b7280] hover:text-[#c4af64]">Open in SR+ Admin →</Link>
           </div>
-          <ReserveGroups reserves={event.reserves} renderActions={r => (
+          <ReserveGroups reserves={event.reserves} drops={event.drops} renderActions={r => (
             <>
               <div className="w-32"><Select aria-label={`Outcome for ${r.character.name}`} options={OUTCOME_OPTS} value={opt(r.outcome)} onChange={o => o && run(() => setReserveOutcome(r.id, o.value), 'Setting the outcome')} /></div>
               <ConfirmButton label="Remove" ariaLabel={`Remove reserve ${r.character.name} ${r.item.name}`} confirmPrompt="Remove?" onConfirm={() => run(() => deleteReserve(r.id), 'Removing the reserve')} className="ml-auto text-xs text-[#4b5563] hover:text-red-400" />

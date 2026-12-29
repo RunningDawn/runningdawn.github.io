@@ -629,9 +629,12 @@ describe('Loot drops', () => {
     detail.attendance = [{ character: thrall, status: 'present', note: null }, { character: jaina, status: 'present', note: null }]
     renderAt('/wow-forever/events/e1', true)
     await pickSulfuras(user)
+    // Reserves sit under their boss, open until the boss has loot recorded.
+    expect(screen.getByText(/· 2 reserves$/).closest('details')!.open).toBe(true)
     const buttons = screen.getAllByRole('button', { name: /^Won / })
     expect(buttons.map(b => b.getAttribute('aria-label'))).toEqual(['Won Jaina', 'Won Thrall'])
     await user.click(buttons[0])
+    expect((await screen.findByText(/· 2 reserves · done$/)).closest('details')!.open).toBe(false)
     const post = await waitFor(() => calls.find(c => c.method === 'POST' && c.url.endsWith('/events/e1/drops'))!)
     expect(post.body).toEqual({ item_id: 'i1', character_id: 'c2', boss_id: 'b1' })
     expect(await screen.findByText('SR +20')).toBeInTheDocument()

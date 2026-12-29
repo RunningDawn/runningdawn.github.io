@@ -5,13 +5,14 @@ import { Modal } from '../../components/Modal'
 import { Select, type SelectOption } from '../../components/Select'
 import { STORAGE_KEYS } from '../../config/storageKeys'
 import {
-  assignCharacter, createPickup, getGuildRoster, guildCreateCharacter, guildDeleteCharacter, guildRestorePickup,
-  guildUpdateCharacter, type GuildRosterEntry,
+  assignCharacter, createPickup, getGuildRoster, getPresets, guildCreateCharacter, guildDeleteCharacter, guildRestorePickup,
+  guildUpdateCharacter, type ApiItem, type GuildRosterEntry,
 } from './api'
 import { useWowfAccess } from './access'
 import { CharacterForm } from './CharacterForm'
 import { ProfessionSelect } from './ProfessionSelect'
-import { ArmoryLink, RoleBadge, SpecIcon } from './eventUi'
+import { ArmoryLink, ItemThumb, RoleBadge, SpecIcon } from './eventUi'
+import { ItemTooltip } from './ItemTooltip'
 import {
   CLASSES, CLASS_COLORS, FACTIONS, MAX_LEVEL, ROLES, RULESETS, fromApi, newCharacter, timeAgo, toApi,
   type WowfCharacter,
@@ -60,6 +61,49 @@ function flatten(entries: GuildRosterEntry[]): Row[] {
     })))
 }
 
+// A character's default reserves (what sign-up fills in), read-only: one list per spec, by raid, in priority order.
+function Reserves({ row, onClose }: { row: Row; onClose: () => void }) {
+  const [lists, setLists] = useState<{ spec: string; items: ApiItem[] }[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    const specs = [row.mainSpec, row.secondSpec].filter(Boolean)
+    Promise.all((specs.length ? specs : ['']).map((spec, i) => getPresets(row.id, i ? spec : undefined))).then(all => {
+      const bad = all.find(r => r.status !== 'ok')
+      if (bad) setError(bad.message)
+      else setLists(all.map((r, i) => ({ spec: specs[i] ?? '', items: r.status === 'ok' ? r.payload : [] })))
+    })
+  }, [row])
+  return (
+    <Modal open onClose={onClose} title={`Default reserves: ${row.name}`}>
+      <div className="px-5 py-4 space-y-4">
+        {error && <p className="text-sm text-red-400">{error}</p>}
+        {!lists && !error && <p className="text-sm text-[#6b7280]">Loading</p>}
+        {lists?.map(l => {
+          const raids = [...new Set(l.items.flatMap(i => i.bosses.map(b => b.raid.name)))]
+          return (
+            <section key={l.spec} className="space-y-2">
+              {l.spec && <h3 className="forge-label">{l.spec}</h3>}
+              {l.items.length === 0 && <p className="text-sm text-[#6b7280]">None set.</p>}
+              {raids.map(raid => (
+                <div key={raid} className="space-y-1">
+                  <p className="text-xs text-[#9ca3af]">{raid}</p>
+                  {l.items.filter(i => i.bosses.some(b => b.raid.name === raid)).map(i => (
+                    <div key={i.id} className="flex items-center gap-2 text-sm text-[#e2e4ed]">
+                      <ItemThumb item={i} />
+                      <ItemTooltip item={i}>{i.name}</ItemTooltip>
+                      <span className="ml-auto text-xs text-[#6b7280]">{i.bosses.filter(b => b.raid.name === raid).map(b => b.name).join(', ')}</span>
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </section>
+          )
+        })}
+      </div>
+    </Modal>
+  )
+}
+
 const dim = <span className="text-[#3a3d4a]">-</span>
 
 // A checkbox filter remembered in this browser.
@@ -89,6 +133,7 @@ function Table() {
   const [addPickup, setAddPickup] = useState(false)
   // Handing a pickup character to a member.
   const [assigning, setAssigning] = useState<Row | null>(null)
+  const [viewing, setViewing] = useState<Row | null>(null)
   const [assignTo, setAssignTo] = useState<string | null>(null)
 
   const rows = useMemo(() => flatten(entries), [entries])
@@ -215,6 +260,7 @@ function Table() {
     { key: 'actions', label: '', render: r => (
       <span className="flex items-center gap-2 justify-end">
         {r.ownerId === null && !r.archived && <button type="button" onClick={() => { setAssigning(r); setAssignTo(null) }} aria-label={`Assign ${r.name}`} className="text-xs text-[#c4af64] hover:text-[#e2e4ed] cursor-pointer">Assign</button>}
+        {!r.archived && <button type="button" onClick={() => setViewing(r)} aria-label={`Reserves of ${r.name}`} className="text-xs text-[#4b5563] hover:text-[#c4af64] cursor-pointer">Reserves</button>}
         {!r.archived && <button type="button" onClick={() => setEditing(r)} aria-label={`Edit ${r.name}`} className="text-xs text-[#4b5563] hover:text-[#c4af64] cursor-pointer">Edit</button>}
         {r.archived && r.ownerId === null && <button type="button" onClick={() => run(() => guildRestorePickup(r.id), 'The restore')} aria-label={`Restore ${r.name}`} className="text-xs text-[#c4af64] hover:text-[#e2e4ed] cursor-pointer">Restore</button>}
         {r.archived
@@ -347,6 +393,7 @@ function Table() {
           onClose={() => setAddPickup(false)}
         />
       )}
+      {viewing && <Reserves row={viewing} onClose={() => setViewing(null)} />}
       {assigning && (
         <Modal open onClose={() => setAssigning(null)} title={`Assign ${assigning.name}`}>
           <div className="px-5 py-4 space-y-4">

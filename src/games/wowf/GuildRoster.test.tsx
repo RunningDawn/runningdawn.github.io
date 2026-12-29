@@ -61,6 +61,10 @@ beforeEach(() => {
     const method = init?.method ?? 'GET'
     const body = init?.body ? JSON.parse(init.body as string) : undefined
     calls.push({ method, url: u, body })
+    if (u.includes('/reserves')) {
+      const item = { id: 'i1', name: u.includes('spec=') ? 'Staff of Dominance' : 'Sulfuras', slot: null, recommended_classes: [], image_url: null, notes: null, hard_reserved: false, updated_at: null, bosses: [{ id: 'b1', name: 'Ragnaros', raid: { id: 'r1', name: 'Molten Core', short_name: 'MC' } }] }
+      return Promise.resolve(u.includes('/c/') ? new Response(JSON.stringify({ status: 'error', message: 'Character not found' }), { status: 200 }) : ok(u.includes('/b/') ? [] : [item]))
+    }
     if (method === 'POST' && u.endsWith('/guild/pickups')) {
       const created = row({ id: 'new-pickup', user_id: null, ...body, is_main: false })
       entries[4].characters.push(created)
@@ -233,6 +237,26 @@ describe('GuildRoster', () => {
     const post = calls.filter(c => c.method === 'POST').pop()!
     expect(post.url).toContain('/game/wowf/guild/members/u4/characters')
     expect(post.body).toMatchObject({ name: 'Fresh Face', race: 'Tauren', class: 'Druid', is_main: true })
+  })
+
+  it("shows a character's default reserves per spec, by raid", async () => {
+    const user = userEvent.setup()
+    entries[0].characters[0].off_spec = 'Elemental'
+    renderPage(true)
+    await user.click(await screen.findByRole('button', { name: 'Reserves of Thrall Hellscream' }))
+    expect(await screen.findByText('Sulfuras')).toBeInTheDocument()
+    expect(screen.getByText('Staff of Dominance')).toBeInTheDocument()
+    expect(screen.getByText('Default reserves: Thrall Hellscream')).toBeInTheDocument()
+    expect(screen.getAllByText('Molten Core')).toHaveLength(2)
+    expect(screen.getByText('Elemental', { selector: 'h3' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+
+    await user.click(screen.getByRole('button', { name: 'Reserves of Vol Jin' }))
+    expect(await screen.findByText('None set.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+
+    await user.click(screen.getByRole('button', { name: 'Reserves of Jaina Proudmoore' }))
+    expect(await screen.findByText('Character not found')).toBeInTheDocument()
   })
 
   it('creates a pickup character and assigns it to a member', async () => {

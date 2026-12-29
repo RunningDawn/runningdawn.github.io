@@ -204,15 +204,38 @@ export function LootTable({ bosses, reserves, renderActions, mine }: {
 }
 
 // Reserves grouped by item; `renderActions` adds per-row controls (outcome select, remove).
-export function ReserveGroups({ reserves, renderActions }: {
+// Reserves by item; with `drops` (raid night) the items sit under their boss,
+// each boss folds, and a boss that already has loot recorded starts folded.
+export function ReserveGroups({ reserves, renderActions, drops }: {
   reserves: ApiReserve[]
   renderActions?: (r: ApiReserve) => ReactNode
+  drops?: ApiDrop[]
 }) {
-  const groups = Object.values(reserves.reduce<Record<string, ApiReserve[]>>((acc, r) => {
-    (acc[r.item.id] ??= []).push(r)
+  const by = (key: (r: ApiReserve) => string, rows: ApiReserve[]) => Object.values(rows.reduce<Record<string, ApiReserve[]>>((acc, r) => {
+    (acc[key(r)] ??= []).push(r)
     return acc
   }, {}))
-  if (groups.length === 0) return <p className="text-sm text-[#6b7280]">No reserves yet.</p>
+  if (reserves.length === 0) return <p className="text-sm text-[#6b7280]">No reserves yet.</p>
+  if (!drops) return <ReserveItems groups={by(r => r.item.id, reserves)} renderActions={renderActions} />
+  const done = new Set(drops.map(d => d.boss?.id))
+  return (
+    <>
+      {by(r => r.item.bosses[0]?.id ?? '', reserves).map(rows => {
+        const boss = rows[0].item.bosses[0]
+        return (
+          <details key={boss?.id ?? ''} open={!done.has(boss?.id)} className="space-y-3">
+            <summary className="cursor-pointer text-sm text-[#e2e4ed] select-none">
+              {boss?.name ?? 'Other'} <span className="text-xs text-[#6b7280]">· {rows.length} reserve{rows.length === 1 ? '' : 's'}{done.has(boss?.id) ? ' · done' : ''}</span>
+            </summary>
+            <ReserveItems groups={by(r => r.item.id, rows)} renderActions={renderActions} />
+          </details>
+        )
+      })}
+    </>
+  )
+}
+
+function ReserveItems({ groups, renderActions }: { groups: ApiReserve[][]; renderActions?: (r: ApiReserve) => ReactNode }) {
   return (
     <>
       {groups.map(group => {
