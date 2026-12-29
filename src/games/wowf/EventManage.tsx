@@ -238,6 +238,7 @@ function Manage({ eventId }: { eventId: string }) {
           <StyleBadge style={eventStyle(event.data)} />
           <h2 className="text-lg font-semibold text-[#e2e4ed]">{event.name}</h2>
           {event.locked && <span className="text-[10px] uppercase tracking-widest text-red-400">locked</span>}
+          {event.finished && <span className="text-[10px] uppercase tracking-widest text-[#6b7280]">finished</span>}
           {event.cancelled && <CancelledBadge />}
           <CompositionLine data={event.data} attendance={event.attendance} />
           <span className="ml-auto flex items-center gap-3 text-xs">
@@ -248,6 +249,17 @@ function Manage({ eventId }: { eventId: string }) {
                 className={`cursor-pointer ${event.started ? 'text-[#9ca3af] hover:text-[#c4af64]' : 'text-[#c4af64] hover:text-[#e2e4ed] font-semibold'}`}>
                 {event.started ? 'Undo start' : 'Start raid'}
               </button>
+            )}
+            {/* Over: the sign-up posts come off Discord. A raid is started first; other events have no start. */}
+            {!event.cancelled && !event.finished && (event.started || event.kind !== 'raid') && (
+              <ConfirmDialogButton label="Finish" title="Finish event" confirmLabel="Finish" cancelLabel="Not yet" className="text-[#c4af64] hover:text-[#e2e4ed] font-semibold cursor-pointer"
+                message={<>Finish <b className="text-[#e2e4ed]">{event.name}</b>? Its sign-up posts are removed from Discord. Sign-ups, attendance and loot stay here, and you can undo this.</>}
+                onConfirm={() => run(() => updateEvent(event.id, { ...bodyOf(event), finished: true }), 'Finishing the event')} />
+            )}
+            {event.finished && (
+              <ConfirmDialogButton label="Undo finish" title="Undo finish" confirmLabel="Put them back" cancelLabel="Leave it finished" className="text-[#9ca3af] hover:text-[#c4af64] cursor-pointer"
+                message={<>Reopen <b className="text-[#e2e4ed]">{event.name}</b>? Its sign-up posts go back up on Discord, as new messages at the bottom of each channel.</>}
+                onConfirm={() => run(() => updateEvent(event.id, { ...bodyOf(event), finished: false }), 'Undoing the finish')} />
             )}
             {/* Nothing closes sign-ups by itself, not even the start time: this does, and reopens them. */}
               <button type="button" title="Closing also locks everyone's reserves" onClick={() => run(() => updateEvent(event.id, { ...bodyOf(event), locked: !event.locked }), event.locked ? 'Reopening sign-ups' : 'Closing sign-ups')} className="text-[#9ca3af] hover:text-[#c4af64] cursor-pointer">

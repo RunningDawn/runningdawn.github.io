@@ -33,6 +33,7 @@ const raid: ApiEvent = {
   id: 'e1', kind: 'raid', name: 'MC night', raid_id: 'r1', raid: mc, starts_at: '2099-11-07T20:00:00Z',
   duration_minutes: 180, ends_at: '2099-11-07T23:00:00Z', ruleset: 'PvP', cancelled: false, cancelled_at: null,
   started: false,
+  finished: false,
   reserve_limit: 2, locked: false, locked_at: null, notes: null, created_by: 'u9', data: {}, updated_at: null,
 }
 const pvp: ApiEvent = { ...raid, id: 'e2', kind: 'pvp', name: 'WSG premade', raid_id: null, raid: null, reserve_limit: 0 }
@@ -159,7 +160,10 @@ beforeEach(() => {
       return Promise.resolve(ok({ deleted: true }))
     }
     if (path.endsWith('/drops')) return Promise.resolve(ok(detail.drops))
-    if (path.endsWith('/events/e1')) return Promise.resolve(ok(detail))
+    if (path.endsWith('/events/e1')) {
+      if (method === 'PUT') Object.assign(detail, { started: body.started ?? detail.started, finished: body.finished ?? detail.finished })
+      return Promise.resolve(ok(detail))
+    }
     if (path.endsWith('/guild/roster')) return Promise.resolve(ok(guild))
     if (path.endsWith('/characters')) return Promise.resolve(ok([mine]))
     if (path.endsWith('/raids')) return Promise.resolve(ok(raids))
@@ -610,6 +614,15 @@ describe('Events (leadership)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Start raid' }))
     await waitFor(() => expect(calls.some(c => c.method === 'PUT' && c.url.endsWith('/events/e1') && c.body?.started === true)).toBe(true))
+
+    // Once started it can be finished, behind a confirmation; that can be undone.
+    await user.click(await screen.findByRole('button', { name: 'Finish' }))
+    expect(screen.getByText(/sign-up posts are removed from Discord/)).toBeInTheDocument()
+    await user.click(screen.getAllByRole('button', { name: 'Finish' })[1])
+    await waitFor(() => expect(calls.some(c => c.method === 'PUT' && c.url.endsWith('/events/e1') && c.body?.finished === true)).toBe(true))
+    await user.click(await screen.findByRole('button', { name: 'Undo finish' }))
+    await user.click(screen.getByRole('button', { name: 'Put them back' }))
+    await waitFor(() => expect(calls.some(c => c.method === 'PUT' && c.url.endsWith('/events/e1') && c.body?.finished === false)).toBe(true))
 
     await user.click(screen.getByRole('button', { name: 'Close sign-ups' }))
     await waitFor(() => expect(calls.some(c => c.method === 'PUT' && c.url.endsWith('/events/e1') && c.body?.locked === true)).toBe(true))

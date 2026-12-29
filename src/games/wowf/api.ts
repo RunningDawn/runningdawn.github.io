@@ -178,6 +178,8 @@ export interface ApiEvent {
   locked_at: string | null
   // Leadership pressed Start raid (the clock alone starts nothing): reserves are frozen.
   started: boolean
+  // Leadership pressed Finish: the raid is over and its Discord posts are gone.
+  finished: boolean
   cancelled: boolean
   cancelled_at: string | null
   notes: string | null
@@ -202,6 +204,8 @@ export interface EventBody {
   cancelled: boolean
   // Left out = unchanged. Starting also closes sign-ups.
   started?: boolean
+  // Left out = unchanged. Finishing takes the Discord posts down.
+  finished?: boolean
   // Extras: `style` (eventStyles), `composition` ({tank, healer, dps} spots) and `limits` (spots per class or class/spec).
   data?: Record<string, unknown>
 }
