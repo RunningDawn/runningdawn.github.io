@@ -181,8 +181,8 @@ function Manage({ eventId }: { eventId: string }) {
   if (!event) return <Spinner />
 
   const dirty = event.attendance.some(a => (marks[a.character.id] ?? a.status) !== a.status)
-  // People by role; withdrawn and denied sit apart so the role counts match who is coming.
-  const out = (status: string) => status === 'withdrawn' || status === 'denied'
+  // People by role; withdrawn, denied and absent sit apart so the role counts match who is coming.
+  const out = (status: string) => ['withdrawn', 'denied', 'absent'].includes(status)
   // Sign-up order (first come, first served): earliest first, numbered across everyone coming.
   const bySignup = [...event.attendance].sort((a, b) => (a.signed_at ?? '').localeCompare(b.signed_at ?? ''))
   const coming = bySignup.filter(a => !out(a.status) && a.status !== 'waitlist')

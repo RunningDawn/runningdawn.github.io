@@ -70,16 +70,18 @@ function Detail({ eventId }: { eventId: string }) {
   const mine = event.attendance.find(a => a.character.id === charId)
   const waiting = mine?.status === 'waitlist'
   const signed = !!mine && mine.status !== 'withdrawn' && !waiting
-  // Mirrors the server: once leadership marks attendance, reserves are theirs to change.
+  // Mirrors the server: marked present or late still reserves until the raid starts;
+  // any other mark (absent, benched, denied) hands reserves to leadership.
+  const CAN_RESERVE = ['signed', 'accepted', 'present', 'late']
   const statusOf = (cid: string) => event.attendance.find(a => a.character.id === cid)?.status
-  const recorded = signed && !['signed', 'accepted'].includes(mine!.status)
+  const recorded = signed && !CAN_RESERVE.includes(mine!.status)
   const used = (cid: string) => event.reserves.filter(r => r.character.id === cid).length
   const myReserves = event.reserves.filter(r => r.character.id === charId)
   const full = myReserves.length >= event.reserve_limit
   // The character can still change its own reserves here.
   const canEdit = open && !recorded && signed && !!event.raid_id
   const removeAction = (r: ApiReserve) => (
-    myIds.has(r.character.id) && r.character.user_id === userId && open && ['signed', 'accepted'].includes(statusOf(r.character.id) ?? '') && r.outcome === 'reserved'
+    myIds.has(r.character.id) && r.character.user_id === userId && open && CAN_RESERVE.includes(statusOf(r.character.id) ?? '') && r.outcome === 'reserved'
       ? <ConfirmButton label="Remove" ariaLabel={`Remove reserve ${r.character.name} ${r.item.name}`} confirmPrompt={r.plus > 0 ? `Give up its +${r.plus}?` : 'Remove?'} onConfirm={() => run(() => deleteReserve(r.id), 'Removing the reserve')} className="text-xs text-[#4b5563] hover:text-red-400" />
       : null
   )

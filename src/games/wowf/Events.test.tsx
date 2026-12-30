@@ -551,6 +551,7 @@ describe('Events (leadership)', () => {
       { ...sign('c1', 'Thrall', 'Shaman', 'u1', 'Healer'), signed_at: '2099-11-02T10:00:00Z', self_signed: true },
       { ...sign('c2', 'Jaina', 'Mage', 'u2', null), signed_at: '2099-11-01T10:00:00Z', self_signed: false },
       sign('c9', 'Gone', 'Rogue', 'u9', 'Melee DPS', 'withdrawn'),
+      sign('c8', 'Noshow', 'Rogue', 'u8', 'Melee DPS', 'absent'),
     ]
     detail.reserves = [{ id: 'r1', event_id: 'e1', character: detail.attendance[0].character, item, plus: 0, outcome: 'reserved', created_by: null, created_at: null }]
     guild[0].characters[0].main_spec = 'Restoration'
@@ -569,6 +570,7 @@ describe('Events (leadership)', () => {
     expect(screen.getByRole('group', { name: 'No role' })).toHaveTextContent(/Added by leadership .*Nov 1/)
     expect(screen.getByRole('group', { name: 'No role' })).toHaveTextContent('0/2 SR')
     expect(screen.getByRole('group', { name: 'Not coming' })).toHaveTextContent('Gone')
+    expect(screen.getByRole('group', { name: 'Not coming' })).toHaveTextContent('Noshow')
     expect(screen.queryByRole('group', { name: 'Tank' })).not.toBeInTheDocument()
     expect(screen.getByText('People (2 coming, 2 to accept)')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Accept all 2' })).toBeInTheDocument()
@@ -884,6 +886,18 @@ describe('Items on many bosses', () => {
     await user.click(screen.getByRole('button', { name: 'Detach Sulfuras from Ragnaros' }))
     await user.click(screen.getByRole('button', { name: 'Yes' }))
     await waitFor(() => expect(calls.some(c => c.method === 'DELETE' && c.url.endsWith('/bosses/b1/items/i1'))).toBe(true))
+  })
+
+  it('keeps reserves open for someone marked present before the raid starts, not for absent', async () => {
+    const me = { id: 'c1', name: 'Thrall', class: 'Shaman', user_id: 'u1' }
+    detail.attendance = [{ character: me, status: 'present', note: null }]
+    const view = renderAt('/wow-forever/loot/e1', false)
+    expect(await screen.findByRole('combobox', { name: 'Item' })).toBeInTheDocument()
+    view.unmount()
+    detail.attendance = [{ character: me, status: 'absent', note: null }]
+    renderAt('/wow-forever/loot/e1', false)
+    expect(await screen.findByText(/Leadership recorded your attendance/)).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Item' })).not.toBeInTheDocument()
   })
 
   it('lists an item once with its bosses and will not let members pick a hard reserve', async () => {
