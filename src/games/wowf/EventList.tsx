@@ -8,8 +8,10 @@ import { BUCKETS, BUCKET_LABELS, eventComposition, eventStyle } from './roster'
 // `collapsePast` tucks past events into a closed dropdown.
 export function EventList({ events, linkBase, emptyText, collapsePast = false }: { events: ApiEvent[]; linkBase: string; emptyText: string; collapsePast?: boolean }) {
   const cutoff = Date.now() - 6 * 3600_000
-  const upcoming = events.filter(e => Date.parse(e.starts_at) >= cutoff).reverse()
-  const past = events.filter(e => Date.parse(e.starts_at) < cutoff)
+  // Over once leadership presses Finish, else six hours after the start.
+  const over = (e: ApiEvent) => e.finished || Date.parse(e.starts_at) < cutoff
+  const upcoming = events.filter(e => !over(e)).reverse()
+  const past = events.filter(over)
 
   const row = (e: ApiEvent) => {
     const wanted = eventComposition(e.data)

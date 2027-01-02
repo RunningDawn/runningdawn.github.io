@@ -516,6 +516,7 @@ describe('Events (leadership)', () => {
   it('shows sign-up counts on cards and tucks past events into a dropdown', async () => {
     listed = [
       { ...raid, notes: 'Bring FR gear', data: { composition: { tank: 2, healer: 1, dps: 5 } }, signups: { total: 4, tank: 1, healer: 1, dps: 2, none: 0 }, reserve_count: 6 },
+      { ...raid, id: 'e5', name: 'Done night', finished: true },
       { ...pvp, id: 'e0', name: 'Old night', starts_at: '2020-01-01T20:00:00Z' },
     ]
     renderAt('/wow-forever/events', true)
@@ -526,8 +527,10 @@ describe('Events (leadership)', () => {
     expect(card).toHaveTextContent('6 reserved')
     expect(card).toHaveTextContent('3h')
     expect(card).toHaveTextContent('Bring FR gear')
-    const past = screen.getByText('Past events (1)').closest('details')!
+    // Finished counts as past at once, whatever the clock says.
+    const past = screen.getByText('Past events (2)').closest('details')!
     expect(past).not.toHaveAttribute('open')
+    expect(within(past).getByRole('link', { name: 'Done night', hidden: true })).toBeInTheDocument()
     expect(within(past).getByRole('link', { name: 'Old night', hidden: true })).toBeInTheDocument()
   })
 
